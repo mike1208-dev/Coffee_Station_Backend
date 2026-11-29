@@ -14,6 +14,9 @@ const MAX_GUESTS_PER_SLOT = 40;
 
 export async function createBooking(input: CreateBookingInput) {
   return prisma.$transaction(async (tx) => {
+    const slot = `${input.date.toISOString()} ${input.time}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slot}))`;
+
     const { _sum } = await tx.booking.aggregate({
       where: { date: input.date, time: input.time },
       _sum: { guestCount: true },

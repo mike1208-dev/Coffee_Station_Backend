@@ -92,4 +92,18 @@ describe("POST /api/bookings", () => {
     expect(fillResults.map((res) => res.status)).toEqual(Array(4).fill(201));
     expect(overflow.status).toBe(409);
   });
+
+  it("never goes over 40 when bookings arrive at the same time", async () => {
+    const slot = { date: futureDate(40), time: "Morning", guestCount: 10 };
+    const sendOnce = (count: number) =>
+      Promise.all(
+        Array.from({ length: count }, () => postBooking(validBody(slot))),
+      );
+    await sendOnce(3); // 30 guests saved, so there is room for one more
+
+    const results = await sendOnce(10);
+
+    expect(results.filter((res) => res.status === 201)).toHaveLength(1);
+    expect(results.filter((res) => res.status === 409)).toHaveLength(9);
+  });
 });
