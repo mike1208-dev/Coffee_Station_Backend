@@ -14,6 +14,7 @@ const MAX_GUESTS_PER_SLOT = 40;
 
 export async function createBooking(input: CreateBookingInput) {
   return prisma.$transaction(async (tx) => {
+    // One booking at a time per date and time. Released when the transaction ends.
     const slot = `${input.date.toISOString()} ${input.time}`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${slot}))`;
 
