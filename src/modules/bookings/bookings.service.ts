@@ -1,0 +1,38 @@
+import { AppError } from "../../common/app-error.js";
+import { prisma } from "../../config/prisma.js";
+
+interface CreateBookingInput {
+  name: string;
+  phone: string;
+  date: Date;
+  time: "Morning" | "Afternoon" | "Evening";
+  guestCount: number;
+  note?: string;
+}
+
+const MAX_GUESTS_PER_SLOT = 40;
+
+export async function createBooking(input: CreateBookingInput) {
+  return prisma.$transaction(async (tx) => {
+    const { _sum } = await tx.booking.aggregate({
+      where: { date: input.date, time: input.time },
+      _sum: { guestCount: true },
+    });
+
+    const currentGuests = _sum.guestCount ?? 0;
+    if (currentGuests + input.guestCount > MAX_GUESTS_PER_SLOT) {
+      throw new AppError(409, "This time slot is fully booked");
+    }
+
+    return tx.booking.create({
+      data: {
+        name: input.name,
+        phone: input.phone,
+        date: input.date,
+        time: input.time,
+        guestCount: input.guestCount,
+        note: input.note,
+      },
+    });
+  });
+}

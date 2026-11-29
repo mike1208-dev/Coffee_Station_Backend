@@ -1,0 +1,95 @@
+import request from "supertest";
+import { afterEach, describe, expect, it } from "vitest";
+import { app } from "../../app.js";
+import { prisma } from "../../config/prisma.js";
+
+const createdBookingIds: string[] = [];
+
+afterEach(async () => {
+  await prisma.booking.deleteMany({
+    where: { id: { in: createdBookingIds } },
+  });
+  createdBookingIds.length = 0;
+});
+
+function futureDate(daysFromNow: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromNow);
+  return date.toISOString().slice(0, 10);
+}
+
+function validBody(overrides: Record<string, unknown> = {}) {
+  return {
+    name: "Jane Doe",
+    phone: "555-1234",
+    date: futureDate(10),
+    time: "Morning",
+    guestCount: 2,
+    ...overrides,
+  };
+}
+
+async function postBooking(body: unknown) {
+  const res = await request(app)
+    .post("/api/bookings")
+    .send(body as object);
+  if (res.status === 201) createdBookingIds.push(res.body.id);
+  return res;
+}
+
+describe("POST /api/bookings", () => {
+  it("creates a booking", async () => {
+    const res = await postBooking(validBody());
+
+    expect(res.status).toBe(201);
+    expect(res.body.name).toBe("Jane Doe");
+    expect(res.body.guestCount).toBe(2);
+  });
+
+  it("returns 400 for a past date", async () => {
+    const res = await postBooking(validBody({ date: "2020-01-01" }));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when guestCount is over 10", async () => {
+    const res = await postBooking(validBody({ guestCount: 11 }));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for an unknown field", async () => {
+    const res = await postBooking({ ...validBody(), discountCode: "SAVE10" });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("accepts two bookings sharing a slot while under 40 total", async () => {
+    const date = futureDate(20);
+
+    const first = await postBooking(
+      validBody({ date, time: "Afternoon", guestCount: 10 }),
+    );
+    const second = await postBooking(
+      validBody({ date, time: "Afternoon", guestCount: 10 }),
+    );
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+  });
+
+  it("returns 409 when a slot would exceed 40 guests", async () => {
+    const date = futureDate(30);
+    const slot = { date, time: "Evening", guestCount: 10 };
+
+    const fillResults = await Promise.all(
+      Array.from({ length: 4 }, () => postBooking(validBody(slot))),
+    );
+    const overflow = await postBooking(
+      validBody({ date, time: "Evening", guestCount: 1 }),
+    );
+
+    expect(fillResults.map((res) => res.status)).toEqual(Array(4).fill(201));
+    expect(overflow.status).toBe(409);
+  });
+});
