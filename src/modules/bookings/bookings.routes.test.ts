@@ -93,6 +93,22 @@ describe("POST /api/bookings", () => {
     expect(overflow.status).toBe(409);
   });
 
+  it("counts the 40 limit per date and time", async () => {
+    const date = futureDate(50);
+    const full = { date, time: "Morning", guestCount: 10 };
+    for (let i = 0; i < 4; i++) await postBooking(validBody(full));
+
+    const otherTime = await postBooking(
+      validBody({ ...full, time: "Evening" }),
+    );
+    const otherDate = await postBooking(
+      validBody({ ...full, date: futureDate(51) }),
+    );
+
+    expect(otherTime.status).toBe(201);
+    expect(otherDate.status).toBe(201);
+  });
+
   it("never goes over 40 when bookings arrive at the same time", async () => {
     const slot = { date: futureDate(40), time: "Morning", guestCount: 10 };
     const sendOnce = (count: number) =>
