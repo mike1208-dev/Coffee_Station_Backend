@@ -64,6 +64,40 @@ describe("POST /api/bookings", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([
+    ["date is not a real day", { date: "2099-02-30" }],
+    ["date is not YYYY-MM-DD", { date: "March 10 2099" }],
+    ["guestCount is 0", { guestCount: 0 }],
+    ["guestCount is negative", { guestCount: -1 }],
+    ["guestCount is not a whole number", { guestCount: 1.5 }],
+    ["time is not a slot", { time: "Night" }],
+    ["name is only spaces", { name: "   " }],
+    ["name is too long", { name: "x".repeat(101) }],
+    ["phone is only spaces", { phone: "   " }],
+    ["phone is too long", { phone: "1".repeat(31) }],
+    ["note is too long", { note: "x".repeat(501) }],
+  ])("returns 400 when %s", async (_label, overrides) => {
+    const res = await postBooking(validBody(overrides));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("books today and saves every field", async () => {
+    const body = validBody({
+      date: new Date().toLocaleDateString("en-CA"),
+      time: "Evening",
+      note: "Window seat",
+    });
+
+    const res = await postBooking(body);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      ...body,
+      date: `${body.date}T00:00:00.000Z`,
+    });
+  });
+
   it("accepts two bookings sharing a slot while under 40 total", async () => {
     const date = futureDate(20);
 
