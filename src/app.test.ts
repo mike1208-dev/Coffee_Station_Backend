@@ -33,13 +33,21 @@ describe("CORS", () => {
 });
 
 describe("request handling", () => {
+  it("returns 400, not 415, for a POST with no body", async () => {
+    const res = await request(app).post("/api/orders");
+
+    expect(res.status).toBe(400);
+  });
+
   it("returns 415 for a body that is not JSON", async () => {
     const res = await request(app)
       .post("/api/orders")
+      .set("Origin", env.CORS_ORIGIN)
       .set("Content-Type", "text/plain")
       .send("hello");
 
     expect(res.status).toBe(415);
+    expect(res.headers["access-control-allow-origin"]).toBe(env.CORS_ORIGIN);
     expect(res.body).toEqual({
       error: { message: "Unsupported content type" },
     });
