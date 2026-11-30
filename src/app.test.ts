@@ -2,6 +2,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { app } from "./app.js";
 import { env } from "./config/env.js";
+import { prisma } from "./config/prisma.js";
 
 describe("CORS", () => {
   it("allows the frontend origin", async () => {
@@ -57,5 +58,34 @@ describe("request handling", () => {
     const res = await request(app).get("/health");
 
     expect(res.headers["x-powered-by"]).toBeUndefined();
+  });
+});
+
+describe("product images", () => {
+  it("serves an image with a long cache header", async () => {
+    const res = await request(app).get("/images/coffee-1.avif");
+
+    expect(res.status).toBe(200);
+    expect(res.type).toBe("image/avif");
+    expect(res.headers["cache-control"]).toContain("immutable");
+  });
+
+  it("serves the image of every product", async () => {
+    const products = await prisma.product.findMany({
+      select: { imageUrl: true },
+    });
+
+    expect(products.length).toBeGreaterThan(0);
+    for (const product of products) {
+      const res = await request(app).get(product.imageUrl);
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("returns 404 for an unknown image", async () => {
+    const res = await request(app).get("/images/nope.avif");
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: { message: "Route not found" } });
   });
 });
