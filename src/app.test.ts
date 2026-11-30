@@ -67,7 +67,9 @@ describe("product images", () => {
 
     expect(res.status).toBe(200);
     expect(res.type).toBe("image/avif");
-    expect(res.headers["cache-control"]).toContain("immutable");
+    expect(res.headers["cache-control"]).toBe(
+      "public, max-age=31536000, immutable",
+    );
   });
 
   it("serves the image of every product", async () => {
