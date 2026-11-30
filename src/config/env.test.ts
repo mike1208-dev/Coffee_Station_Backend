@@ -8,11 +8,13 @@ describe("parseEnv", () => {
         NODE_ENV: "test",
         PORT: "3000",
         DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
+        CORS_ORIGIN: "http://localhost:5173",
       }),
     ).toEqual({
       NODE_ENV: "test",
       PORT: 3000,
       DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
+      CORS_ORIGIN: "http://localhost:5173",
     });
   });
 
@@ -22,11 +24,42 @@ describe("parseEnv", () => {
         NODE_ENV: "test",
         PORT: "3000",
         DATABASE_URL: "postgres://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
       }),
     ).not.toThrow();
   });
 
+  it("keeps only the origin of CORS_ORIGIN", () => {
+    const env = parseEnv({
+      NODE_ENV: "test",
+      PORT: "3000",
+      DATABASE_URL: "postgresql://localhost/db",
+      CORS_ORIGIN: "http://localhost:5173/",
+    });
+
+    expect(env.CORS_ORIGIN).toBe("http://localhost:5173");
+  });
+
   it.each([
+    [
+      "missing CORS_ORIGIN",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+      },
+      /CORS_ORIGIN:/,
+    ],
+    [
+      "CORS_ORIGIN that is not http or https",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "ftp://example.com",
+      },
+      /CORS_ORIGIN:/,
+    ],
     [
       "missing PORT",
       { NODE_ENV: "test", DATABASE_URL: "postgresql://localhost/db" },
