@@ -67,6 +67,28 @@ describe("parseEnv", () => {
       /TRUST_PROXY: Too small/,
     ],
     [
+      "empty TRUST_PROXY",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "",
+      },
+      /TRUST_PROXY:/,
+    ],
+    [
+      "decimal TRUST_PROXY",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "1.5",
+      },
+      /TRUST_PROXY: Invalid input: expected int/,
+    ],
+    [
       "missing CORS_ORIGIN",
       {
         NODE_ENV: "test",
