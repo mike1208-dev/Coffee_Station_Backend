@@ -8,6 +8,7 @@ import { requireJsonBody } from "./common/require-json-body.js";
 
 export const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", env.TRUST_PROXY);
 
 app.use(cors({ origin: [env.CORS_ORIGIN] }));
 app.use(requireJsonBody);

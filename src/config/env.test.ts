@@ -9,12 +9,14 @@ describe("parseEnv", () => {
         PORT: "3000",
         DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
         CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
       }),
     ).toEqual({
       NODE_ENV: "test",
       PORT: 3000,
       DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
       CORS_ORIGIN: "http://localhost:5173",
+      TRUST_PROXY: 0,
     });
   });
 
@@ -25,6 +27,7 @@ describe("parseEnv", () => {
         PORT: "3000",
         DATABASE_URL: "postgres://localhost/db",
         CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
       }),
     ).not.toThrow();
   });
@@ -35,12 +38,56 @@ describe("parseEnv", () => {
       PORT: "3000",
       DATABASE_URL: "postgresql://localhost/db",
       CORS_ORIGIN: "http://localhost:5173/",
+      TRUST_PROXY: "0",
     });
 
     expect(env.CORS_ORIGIN).toBe("http://localhost:5173");
   });
 
   it.each([
+    [
+      "missing TRUST_PROXY",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+      },
+      /TRUST_PROXY:/,
+    ],
+    [
+      "negative TRUST_PROXY",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "-1",
+      },
+      /TRUST_PROXY: Too small/,
+    ],
+    [
+      "empty TRUST_PROXY",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "",
+      },
+      /TRUST_PROXY:/,
+    ],
+    [
+      "decimal TRUST_PROXY",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "1.5",
+      },
+      /TRUST_PROXY: Invalid input: expected int/,
+    ],
     [
       "missing CORS_ORIGIN",
       {
