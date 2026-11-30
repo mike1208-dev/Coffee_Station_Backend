@@ -8,6 +8,9 @@ const envSchema = z.object({
   CORS_ORIGIN: z
     .url({ protocol: /^https?$/ })
     .transform((value) => new URL(value).origin),
+  // How many proxies sit in front of the app (0 on your computer).
+  // The rate limit needs it to see the real client IP.
+  TRUST_PROXY: z.coerce.number().int().min(0),
 });
 
 export const parseEnv = (source: NodeJS.ProcessEnv) => {
