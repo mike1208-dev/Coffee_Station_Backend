@@ -82,10 +82,22 @@ describe("POST /api/orders", () => {
     ["customerName is too long", { customerName: "x".repeat(101) }],
     ["phone is only spaces", { phone: "   " }],
     ["phone is too long", { phone: "1".repeat(31) }],
+    ["customerName has a control character", { customerName: "Jane\u0000Doe" }],
+    ["phone has a control character", { phone: "555\u0000-0100" }],
   ])("returns 400 when %s", async (_name, change) => {
     const res = await postOrder({ ...(await validBody()), ...change });
 
     expect(res.status).toBe(400);
+  });
+
+  it("accepts accents and emoji in the name", async () => {
+    const res = await postOrder({
+      ...(await validBody()),
+      customerName: "Zoë Müller ☕",
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.customerName).toBe("Zoë Müller ☕");
   });
 
   it.each([

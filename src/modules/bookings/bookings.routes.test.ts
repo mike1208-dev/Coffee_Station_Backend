@@ -76,10 +76,31 @@ describe("POST /api/bookings", () => {
     ["phone is only spaces", { phone: "   " }],
     ["phone is too long", { phone: "1".repeat(31) }],
     ["note is too long", { note: "x".repeat(501) }],
+    ["name has a control character", { name: "Jane\u0000Doe" }],
+    ["phone has a control character", { phone: "555\u0000-0100" }],
+    ["note has a control character", { note: "Window\u0000seat" }],
   ])("returns 400 when %s", async (_label, overrides) => {
     const res = await postBooking(validBody(overrides));
 
     expect(res.status).toBe(400);
+  });
+
+  it("explains a control character in the shared error shape", async () => {
+    const res = await postBooking(validBody({ name: "Jane\u0000Doe" }));
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: { message: "name: Must not contain control characters" },
+    });
+  });
+
+  it("accepts a note with several lines", async () => {
+    const note = "Window seat\nWe bring a baby chair";
+
+    const res = await postBooking(validBody({ note }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.note).toBe(note);
   });
 
   it("books today and saves every field", async () => {
