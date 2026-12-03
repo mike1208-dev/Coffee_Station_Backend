@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { oneLineText } from "../../common/text.js";
 
 export const createOrderSchema = z
   .object({
-    customerName: z.string().trim().min(1).max(100),
-    phone: z.string().trim().min(1).max(30),
+    customerName: oneLineText(100),
+    phone: oneLineText(30),
     items: z
       .array(
         z
