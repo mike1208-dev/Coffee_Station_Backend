@@ -35,6 +35,9 @@ describe("GET /health/db", () => {
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ status: "error" });
-    expect(errorSpy).toHaveBeenCalledWith("Database health check failed", dbError);
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Database health check failed",
+      dbError,
+    );
   });
 });
