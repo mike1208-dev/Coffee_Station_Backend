@@ -1,11 +1,12 @@
 import { AppError } from "../../common/app-error.js";
 import { prisma } from "../../config/prisma.js";
+import type { BookingTime } from "../../generated/prisma/enums.js";
 
 interface CreateBookingInput {
   name: string;
   phone: string;
   date: Date;
-  time: "Morning" | "Afternoon" | "Evening";
+  time: BookingTime;
   guestCount: number;
   note?: string;
 }
