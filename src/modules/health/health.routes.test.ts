@@ -27,13 +27,14 @@ describe("GET /health/db", () => {
   });
 
   it("returns 503 and status error when the database is down", async () => {
-    vi.spyOn(prisma, "$queryRaw").mockRejectedValue(new Error("db down"));
+    const dbError = new Error("db down");
+    vi.spyOn(prisma, "$queryRaw").mockRejectedValue(dbError);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const response = await request(app).get("/health/db");
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ status: "error" });
-    expect(errorSpy).toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith("Database health check failed", dbError);
   });
 });
