@@ -74,4 +74,6 @@ model Booking {
   guestCount Int
   note       String?
   createdAt  DateTime    @default(now())
+
+  @@index([date, time])
 }
