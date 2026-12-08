@@ -1,11 +1,23 @@
-import { randomUUID } from "node:crypto";
 import { BadRequestError } from "../../common/app-error.js";
 import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/prisma/client.js";
+import { generateOrderNumber } from "./order-number.js";
 
 interface CreateOrderInput {
   customerName: string;
   phone: string;
   items: { productId: string; quantity: number }[];
+}
+
+const MAX_ORDER_NUMBER_ATTEMPTS = 3;
+
+function isDuplicateOrderNumber(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002" &&
+    Array.isArray(error.meta?.target) &&
+    error.meta.target.includes("orderNumber")
+  );
 }
 
 export async function createOrder(input: CreateOrderInput) {
@@ -31,14 +43,22 @@ export async function createOrder(input: CreateOrderInput) {
     .map((item) => item.unitPrice.times(item.quantity))
     .reduce((sum, lineTotal) => sum.plus(lineTotal));
 
-  return prisma.order.create({
-    data: {
-      orderNumber: `ORD-${randomUUID().slice(0, 8).toUpperCase()}`,
-      customerName: input.customerName,
-      phone: input.phone,
-      totalPrice,
-      items: { create: orderItemsData },
-    },
-    include: { items: true },
-  });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.order.create({
+        data: {
+          orderNumber: generateOrderNumber(),
+          customerName: input.customerName,
+          phone: input.phone,
+          totalPrice,
+          items: { create: orderItemsData },
+        },
+        include: { items: true },
+      });
+    } catch (error) {
+      if (!isDuplicateOrderNumber(error) || attempt >= MAX_ORDER_NUMBER_ATTEMPTS) {
+        throw error;
+      }
+    }
+  }
 }
