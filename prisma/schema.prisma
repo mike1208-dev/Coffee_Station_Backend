@@ -10,8 +10,8 @@ datasource db {
 enum Category {
   Coffee
   Tea
-  Desserts
   Breakfast
+  Desserts
   Combos
 }
 

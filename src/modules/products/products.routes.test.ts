@@ -20,6 +20,20 @@ describe("GET /api/products", () => {
     });
   });
 
+  it("returns products in the Menu tab order, then by name", async () => {
+    const categoryOrder = ["Coffee", "Tea", "Breakfast", "Desserts", "Combos"];
+
+    const res = await request(app).get("/api/products");
+
+    expect(res.status).toBe(200);
+    const sorted = [...res.body].sort(
+      (a, b) =>
+        categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category) ||
+        a.name.localeCompare(b.name),
+    );
+    expect(res.body).toEqual(sorted);
+  });
+
   it("returns only products in the given category", async () => {
     const res = await request(app).get("/api/products?category=Coffee");
 
