@@ -56,7 +56,10 @@ export async function createOrder(input: CreateOrderInput) {
         include: { items: true },
       });
     } catch (error) {
-      if (!isDuplicateOrderNumber(error) || attempt >= MAX_ORDER_NUMBER_ATTEMPTS) {
+      if (
+        !isDuplicateOrderNumber(error) ||
+        attempt >= MAX_ORDER_NUMBER_ATTEMPTS
+      ) {
         throw error;
       }
     }
