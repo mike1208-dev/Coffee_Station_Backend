@@ -1,13 +1,15 @@
 import request from "supertest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app.js";
 import { prisma } from "../../config/prisma.js";
+import * as orderNumber from "./order-number.js";
 
 const createdOrderIds: string[] = [];
 
 afterEach(async () => {
   await prisma.order.deleteMany({ where: { id: { in: createdOrderIds } } });
   createdOrderIds.length = 0;
+  vi.restoreAllMocks();
 });
 
 async function validBody() {
@@ -135,6 +137,30 @@ describe("POST /api/orders", () => {
     );
 
     expect(results.map((res) => res.status)).toEqual(Array(20).fill(201));
+  });
+
+  it("retries with a new number when the generated one collides", async () => {
+    const body = await validBody();
+    const duplicateNumber = "ORD-DUPLIC8";
+
+    const existing = await prisma.order.create({
+      data: {
+        orderNumber: duplicateNumber,
+        customerName: "x",
+        phone: "x",
+        totalPrice: 0,
+      },
+    });
+    createdOrderIds.push(existing.id);
+
+    vi.spyOn(orderNumber, "generateOrderNumber")
+      .mockReturnValueOnce(duplicateNumber)
+      .mockReturnValueOnce("ORD-UNIQUE1");
+
+    const res = await postOrder(body);
+
+    expect(res.status).toBe(201);
+    expect(res.body.orderNumber).toBe("ORD-UNIQUE1");
   });
 
   it("returns 400 for an unknown product and saves nothing", async () => {
