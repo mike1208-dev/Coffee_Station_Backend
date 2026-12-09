@@ -59,7 +59,7 @@ curl -X POST localhost:3000/api/orders \
 ```bash
 curl -X POST localhost:3000/api/bookings \
   -H "Content-Type: application/json" \
-  -d '{"name":"Anna","phone":"555-0101","date":"2026-12-24","time":"Evening","guestCount":4}'
+  -d '{"name":"Anna","phone":"555-0101","date":"<YYYY-MM-DD>","time":"Evening","guestCount":4}'
 ```
 
 - `name` (up to 100 characters) and `phone` (up to 30 characters): one line of text.
