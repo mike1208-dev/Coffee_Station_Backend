@@ -11,14 +11,13 @@ interface CreateOrderInput {
 
 const MAX_ORDER_NUMBER_ATTEMPTS = 3;
 
-function isDuplicateOrderNumber(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002" &&
-    Array.isArray(error.meta?.target) &&
-    error.meta.target.includes("orderNumber")
-  );
-}
+// Prisma 7 with the pg adapter doesn't fill meta.target. Order has only two
+// unique values, its id (a new UUID on every try) and orderNumber, so a
+// unique error on Order means the order number was taken.
+const isDuplicateOrderNumber = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2002" &&
+  error.meta?.modelName === "Order";
 
 export async function createOrder(input: CreateOrderInput) {
   const productIds = input.items.map((item) => item.productId);
