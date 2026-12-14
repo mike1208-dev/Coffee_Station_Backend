@@ -9,7 +9,8 @@ export const createOrderSchema = z
       .array(
         z
           .object({
-            productId: z.string().min(1),
+            // Product ids are cuids. This also rejects control characters such as NUL.
+            productId: z.cuid(),
             quantity: z.int().positive().max(20),
           })
           .strict(),
