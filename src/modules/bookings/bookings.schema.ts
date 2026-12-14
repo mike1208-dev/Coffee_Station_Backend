@@ -10,16 +10,23 @@ function today() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+const GUESTS_MESSAGE = "Number of guests must be a whole number from 1 to 10";
+
 export const createBookingSchema = z
   .object({
-    name: oneLineText(100),
-    phone: oneLineText(30),
+    name: oneLineText("Name", 100),
+    phone: oneLineText("Phone number", 30),
     date: z.iso
-      .date()
+      .date({ error: "Date must be a valid date (YYYY-MM-DD)" })
       .refine((date) => date >= today(), "Date cannot be in the past")
       .transform((date) => new Date(date)),
-    time: z.enum(BookingTime),
-    guestCount: z.int().positive().max(10),
-    note: multiLineText(500).optional(),
+    time: z.enum(BookingTime, {
+      error: "Time must be Morning, Afternoon or Evening",
+    }),
+    guestCount: z
+      .int({ error: GUESTS_MESSAGE })
+      .positive(GUESTS_MESSAGE)
+      .max(10, GUESTS_MESSAGE),
+    note: multiLineText("Note", 500).optional(),
   })
   .strict();

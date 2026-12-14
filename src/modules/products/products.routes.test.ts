@@ -53,7 +53,9 @@ describe("GET /api/products", () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
-      error: { message: "Invalid category: NotARealCategory" },
+      error: {
+        message: "Category must be Coffee, Tea, Breakfast, Desserts or Combos",
+      },
     });
   });
 });

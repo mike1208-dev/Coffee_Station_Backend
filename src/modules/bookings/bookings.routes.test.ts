@@ -4,6 +4,8 @@ import { app } from "../../app.js";
 import { prisma } from "../../config/prisma.js";
 
 const createdBookingIds: string[] = [];
+// Zod's own wording, which users should never see.
+const ZOD_WORDING = /expected|Invalid input|Too (big|small)|>=|<=/;
 
 afterEach(async () => {
   await prisma.booking.deleteMany({
@@ -90,8 +92,67 @@ describe("POST /api/bookings", () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
-      error: { message: "name: Must not contain control characters" },
+      error: { message: "Name must not contain control characters" },
     });
+  });
+
+  it.each([
+    ["the name is empty", { name: "" }, "Name is required"],
+    [
+      "the phone is too long",
+      { phone: "1".repeat(31) },
+      "Phone number must be 30 characters or less",
+    ],
+    [
+      "the date is not YYYY-MM-DD",
+      { date: "March 10 2099" },
+      "Date must be a valid date (YYYY-MM-DD)",
+    ],
+    ["the date is past", { date: "2020-01-01" }, "Date cannot be in the past"],
+    [
+      "the time is not a slot",
+      { time: "Night" },
+      "Time must be Morning, Afternoon or Evening",
+    ],
+    [
+      "there are too many guests",
+      { guestCount: 11 },
+      "Number of guests must be a whole number from 1 to 10",
+    ],
+    [
+      "the note is too long",
+      { note: "x".repeat(501) },
+      "Note must be 500 characters or less",
+    ],
+    [
+      "an unknown field is sent",
+      { discountCode: "SAVE10" },
+      "Unknown field: discountCode",
+    ],
+  ])("explains in plain words when %s", async (_label, overrides, message) => {
+    const res = await postBooking(validBody(overrides));
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: { message } });
+  });
+
+  it("never shows Zod wording in a message", async () => {
+    const changes = [
+      { name: undefined },
+      { name: 5 },
+      { date: "2099-02-30" },
+      { time: undefined },
+      { guestCount: 0 },
+      { guestCount: 1.5 },
+      { note: 5 },
+    ];
+
+    for (const change of changes) {
+      const res = await postBooking(validBody(change));
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).not.toMatch(ZOD_WORDING);
+    }
   });
 
   it("accepts a note with several lines", async () => {
