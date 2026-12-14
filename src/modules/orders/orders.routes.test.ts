@@ -107,6 +107,8 @@ describe("POST /api/orders", () => {
     ["quantity is 1.5", { quantity: 1.5 }],
     ["quantity is above 20", { quantity: 21 }],
     ["a price is sent", { unitPrice: 0.01 }],
+    ["productId has a control character", { productId: "c\u0000abcdef" }],
+    ["productId is not an id", { productId: "not an id" }],
   ])("returns 400 when an item's %s", async (_name, change) => {
     const body = await validBody();
 
@@ -170,10 +172,16 @@ describe("POST /api/orders", () => {
 
     const res = await postOrder({
       ...body,
-      items: [...body.items, { productId: "does-not-exist", quantity: 1 }],
+      items: [
+        ...body.items,
+        { productId: "cnotarealproduct000000000", quantity: 1 },
+      ],
     });
 
     expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe(
+      "Unknown product: cnotarealproduct000000000",
+    );
     expect(await prisma.order.count({ where })).toBe(before);
   });
 });
