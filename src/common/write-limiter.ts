@@ -2,11 +2,15 @@ import { rateLimit } from "express-rate-limit";
 import { env } from "../config/env.js";
 import { AppError } from "./app-error.js";
 
+// At most 20 orders and bookings together per IP address in 15 minutes.
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+
 // Counts are kept in this server's memory, so the limit only works with one server.
 // Tests skip it, because the order and booking tests send many requests on purpose.
 export const writeLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: RATE_LIMIT_MAX_REQUESTS,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   skip: () => env.NODE_ENV === "test",

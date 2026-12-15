@@ -5,6 +5,10 @@ import { z } from "zod";
 const CONTROL_CHAR = /\p{Cc}/u;
 const NEW_LINE = /\r?\n/g;
 
+// Text lengths shared by orders and bookings (the frontend's formLimits.ts uses the same values).
+export const NAME_MAX_LENGTH = 100;
+export const PHONE_MAX_LENGTH = 30;
+
 // Required one-line text, such as a name or a phone number.
 // `label` names the field in the error messages, for example "Phone number".
 export const oneLineText = (label: string, max: number) =>

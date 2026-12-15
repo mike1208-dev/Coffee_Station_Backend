@@ -1,13 +1,18 @@
 import { z } from "zod";
-import { oneLineText } from "../../common/text.js";
+import {
+  NAME_MAX_LENGTH,
+  oneLineText,
+  PHONE_MAX_LENGTH,
+} from "../../common/text.js";
 
-const QUANTITY_MESSAGE = "Quantity must be a whole number from 1 to 20";
+const MAX_ORDER_QUANTITY = 20;
+const QUANTITY_MESSAGE = `Quantity must be a whole number from 1 to ${MAX_ORDER_QUANTITY}`;
 const ITEMS_MESSAGE = "Add at least one item to the order";
 
 export const createOrderSchema = z
   .object({
-    customerName: oneLineText("Name", 100),
-    phone: oneLineText("Phone number", 30),
+    customerName: oneLineText("Name", NAME_MAX_LENGTH),
+    phone: oneLineText("Phone number", PHONE_MAX_LENGTH),
     items: z
       .array(
         z
@@ -17,7 +22,7 @@ export const createOrderSchema = z
             quantity: z
               .int({ error: QUANTITY_MESSAGE })
               .positive(QUANTITY_MESSAGE)
-              .max(20, QUANTITY_MESSAGE),
+              .max(MAX_ORDER_QUANTITY, QUANTITY_MESSAGE),
           })
           .strict(),
         { error: ITEMS_MESSAGE },
