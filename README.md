@@ -41,6 +41,8 @@ Any other path returns 404. An unexpected error returns 500.
 
 `category` is optional: `Coffee`, `Tea`, `Breakfast`, `Desserts` or `Combos`. Without it, all products are returned.
 
+`limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) are optional. The answer is an array of at most `limit` products; after the last page it is empty.
+
 ### `POST /api/orders`
 
 ```bash
