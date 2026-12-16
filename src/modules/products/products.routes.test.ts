@@ -59,3 +59,53 @@ describe("GET /api/products", () => {
     });
   });
 });
+
+describe("GET /api/products pages", () => {
+  const getIds = async (query = "") => {
+    const res = await request(app).get(`/api/products${query}`);
+    expect(res.status).toBe(200);
+    return res.body.map((product: { id: string }) => product.id);
+  };
+
+  it("returns at most `limit` products, from the start of the list", async () => {
+    const all = await getIds();
+
+    expect(await getIds("?limit=5")).toEqual(all.slice(0, 5));
+  });
+
+  it("returns the next products on page 2, without overlap", async () => {
+    const all = await getIds();
+
+    expect(await getIds("?limit=5&page=2")).toEqual(all.slice(5, 10));
+  });
+
+  it("returns an empty list after the last page", async () => {
+    expect(await getIds("?page=100")).toEqual([]);
+  });
+
+  it("works together with the category filter", async () => {
+    const coffee = await getIds("?category=Coffee");
+
+    expect(await getIds("?category=Coffee&limit=2")).toEqual(
+      coffee.slice(0, 2),
+    );
+  });
+
+  it.each([
+    ["limit=101", "Limit must be a whole number from 1 to 100"],
+    ["limit=0", "Limit must be a whole number from 1 to 100"],
+    ["limit=abc", "Limit must be a whole number from 1 to 100"],
+    ["limit=1.5", "Limit must be a whole number from 1 to 100"],
+    ["limit=1e2", "Limit must be a whole number from 1 to 100"],
+    ["limit=", "Limit must be a whole number from 1 to 100"],
+    ["limit=1&limit=2", "Limit must be a whole number from 1 to 100"],
+    ["page=0", "Page must be a whole number from 1 to 10000"],
+    ["page=abc", "Page must be a whole number from 1 to 10000"],
+    ["page=10001", "Page must be a whole number from 1 to 10000"],
+  ])("returns 400 for %s", async (query, message) => {
+    const res = await request(app).get(`/api/products?${query}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: { message } });
+  });
+});
