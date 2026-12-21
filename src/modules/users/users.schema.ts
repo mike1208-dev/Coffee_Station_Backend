@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { oneLineText, PHONE_MAX_LENGTH } from "../../common/text.js";
 
-// The frontend's formLimits.ts uses the same values.
+// The frontend's formLimits.ts still has a password minimum of 12 and allows only
+// a-z, 0-9 and _ in usernames. It will be changed to match these rules later.
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 30;
 export const PASSWORD_MIN_LENGTH = 4;

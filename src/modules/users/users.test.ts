@@ -73,6 +73,25 @@ describe("createAdmin", () => {
     });
     expect(await prisma.user.count()).toBe(1);
   });
+
+  it("creates only one admin when several run at the same time", async () => {
+    const names = [
+      "nick",
+      "anna",
+      "ben",
+      "cara",
+      "dave",
+      "eve",
+      "finn",
+      "gina",
+    ];
+    const results = await Promise.allSettled(
+      names.map((username) => createAdmin(validInput({ username }))),
+    );
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await prisma.user.count()).toBe(1);
+  });
 });
 
 describe("username", () => {
@@ -97,8 +116,9 @@ describe("username", () => {
   });
 
   it("accepts letters, numbers and symbols", () => {
-    expect(validInput({ username: "Nick.Smith-1_!@#" }).username).toBe(
-      "nick.smith-1_!@#",
+    // "!" and "~" are the first and last visible keyboard characters.
+    expect(validInput({ username: "Nick.Smith-1_!@#~" }).username).toBe(
+      "nick.smith-1_!@#~",
     );
   });
 

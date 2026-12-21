@@ -10,6 +10,7 @@ It serves the menu and saves orders and table bookings in PostgreSQL.
 3. `npm run db:generate`
 4. `npm test`
 5. `npm run db:migrate` and `npx prisma db seed` (dev database), then `npm run dev`
+6. `npm run user:create -- <username>` creates the admin (only one is allowed). It asks for the phone and the password. On the live server, `tsx` is not installed, so run `npm run build` and then `node dist/scripts/create-user.js <username>`.
 
 ## Settings
 

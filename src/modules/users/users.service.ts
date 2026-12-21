@@ -14,23 +14,31 @@ const isDuplicateUsername = (error: unknown): boolean =>
 export const adminExists = async (): Promise<boolean> =>
   (await prisma.user.count({ where: { role: Role.Admin } })) > 0;
 
+// Any fixed number works; it only has to be the same for every createAdmin call.
+const CREATE_ADMIN_LOCK = 45;
+
 // There is only one admin. Never returns or logs the password or its hash.
 export const createAdmin = async (input: CreateUserInput) => {
-  if (await adminExists()) {
-    throw new AppError(409, "An admin already exists");
-  }
-
+  // Hash first: it is slow, and the lock below should be held only briefly.
   const passwordHash = await hashPassword(input.password);
 
   try {
-    return await prisma.user.create({
-      data: {
-        username: input.username,
-        phone: input.phone,
-        passwordHash,
-        role: Role.Admin,
-      },
-      select: { id: true, username: true, role: true },
+    return await prisma.$transaction(async (tx) => {
+      // Two runs at the same time wait here one after the other,
+      // so the second one sees the first admin and stops.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CREATE_ADMIN_LOCK})`;
+      if ((await tx.user.count({ where: { role: Role.Admin } })) > 0) {
+        throw new AppError(409, "An admin already exists");
+      }
+      return tx.user.create({
+        data: {
+          username: input.username,
+          phone: input.phone,
+          passwordHash,
+          role: Role.Admin,
+        },
+        select: { id: true, username: true, role: true },
+      });
     });
   } catch (error) {
     if (isDuplicateUsername(error)) {

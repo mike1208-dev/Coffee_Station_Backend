@@ -3,7 +3,10 @@
 import { createInterface } from "node:readline/promises";
 import { AppError } from "../common/app-error.js";
 import { prisma } from "../config/prisma.js";
-import { createUserSchema } from "../modules/users/users.schema.js";
+import {
+  createUserSchema,
+  usernameSchema,
+} from "../modules/users/users.schema.js";
 import { adminExists, createAdmin } from "../modules/users/users.service.js";
 
 const ENTER = ["\r", "\n"];
@@ -71,6 +74,14 @@ const main = async () => {
   }
   if (await adminExists()) {
     throw new AppError(409, "An admin already exists");
+  }
+  // Check the username now, before the phone and password are typed.
+  const checked = usernameSchema.safeParse(username);
+  if (!checked.success) {
+    throw new AppError(
+      400,
+      checked.error.issues.map((issue) => issue.message).join("\n"),
+    );
   }
 
   const phone = await ask("Phone: ");
