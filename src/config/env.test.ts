@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "./env.schema.js";
 
+// Fake, only for these tests.
+const JWT_SECRET = "test-secret-that-is-at-least-32-bytes";
+
 describe("parseEnv", () => {
   it("returns typed values", () => {
     expect(
@@ -10,6 +13,7 @@ describe("parseEnv", () => {
         DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
         CORS_ORIGIN: "http://localhost:5173",
         TRUST_PROXY: "0",
+        JWT_SECRET,
       }),
     ).toEqual({
       NODE_ENV: "test",
@@ -17,6 +21,7 @@ describe("parseEnv", () => {
       DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
       CORS_ORIGIN: "http://localhost:5173",
       TRUST_PROXY: 0,
+      JWT_SECRET,
     });
   });
 
@@ -28,6 +33,7 @@ describe("parseEnv", () => {
         DATABASE_URL: "postgres://localhost/db",
         CORS_ORIGIN: "http://localhost:5173",
         TRUST_PROXY: "0",
+        JWT_SECRET,
       }),
     ).not.toThrow();
   });
@@ -39,12 +45,49 @@ describe("parseEnv", () => {
       DATABASE_URL: "postgresql://localhost/db",
       CORS_ORIGIN: "http://localhost:5173/",
       TRUST_PROXY: "0",
+      JWT_SECRET,
     });
 
     expect(env.CORS_ORIGIN).toBe("http://localhost:5173");
   });
 
+  it("accepts a JWT_SECRET of exactly 32 bytes", () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
+        JWT_SECRET: "a".repeat(32),
+      }),
+    ).not.toThrow();
+  });
+
   it.each([
+    [
+      "missing JWT_SECRET",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
+      },
+      /JWT_SECRET:/,
+    ],
+    [
+      "JWT_SECRET shorter than 32 bytes",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
+        JWT_SECRET: "a".repeat(31),
+      },
+      /JWT_SECRET: Must be at least 32 bytes/,
+    ],
     [
       "missing TRUST_PROXY",
       {

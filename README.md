@@ -23,18 +23,22 @@ All settings are required. The server stops at startup if one is missing or wron
 | `DATABASE_URL` | `postgresql://USER:PASS@localhost:5433/coffee_station` | The PostgreSQL connection.                                                                                                                                                       |
 | `CORS_ORIGIN`  | `http://localhost:5173`                                | The only website allowed to call the API from a browser. On the live server, set it to the frontend's address, for example `https://coffee-station.example.com`.                 |
 | `TRUST_PROXY`  | `0`                                                    | How many proxies sit in front of the server. `0` on your computer. On the live server, set it to the number of proxies (usually `1`), so the rate limit sees the real client IP. |
+| `JWT_SECRET`   | `openssl rand -base64 48`                              | Signs the login tokens. At least 32 bytes. Make a new random one for each place (your computer, tests, live server) and never commit it.                                         |
 
 ## Endpoints
 
 Every error has the same shape: `{ "error": { "message": "..." } }`.
 
-| Endpoint             | Example                                                | Status codes                                            |
-| -------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
-| `GET /health`        | `curl localhost:3000/health` → `{ "status": "ok" }`    | 200                                                     |
-| `GET /health/db`     | `curl localhost:3000/health/db` → `{ "status": "ok" }` | 200, 503 when the database cannot be reached            |
-| `GET /api/products`  | `curl "localhost:3000/api/products?category=Coffee"`   | 200, 400 for an unknown category                        |
-| `POST /api/orders`   | see below                                              | 201, 400, 413, 415, 429                                 |
-| `POST /api/bookings` | see below                                              | 201, 400, 409 when the time slot is full, 413, 415, 429 |
+| Endpoint                       | Example                                                | Status codes                                                 |
+| ------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------ |
+| `GET /health`                  | `curl localhost:3000/health` → `{ "status": "ok" }`    | 200                                                          |
+| `GET /health/db`               | `curl localhost:3000/health/db` → `{ "status": "ok" }` | 200, 503 when the database cannot be reached                 |
+| `GET /api/products`            | `curl "localhost:3000/api/products?category=Coffee"`   | 200, 400 for an unknown category                             |
+| `POST /api/orders`             | see below                                              | 201, 400, 403, 413, 415, 429                                 |
+| `POST /api/bookings`           | see below                                              | 201, 400, 403, 409 when the time slot is full, 413, 415, 429 |
+| `POST /api/auth/login`         | see below                                              | 200, 400, 401, 403, 415, 429                                 |
+| `POST /api/auth/refresh-token` | uses the refresh cookie                                | 200, 401, 403                                                |
+| `POST /api/auth/logout`        | uses the refresh cookie                                | 204, 403                                                     |
 
 Any other path returns 404. An unexpected error returns 500.
 
@@ -72,8 +76,26 @@ curl -X POST localhost:3000/api/bookings \
 - `note`: optional, up to 500 characters, may have several lines.
 - A time slot takes up to 40 guests in total. A booking that does not fit returns 409.
 
+### Login (`/api/auth`)
+
+```bash
+curl -X POST localhost:3000/api/auth/login -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -d '{"username":"nick","password":"<password>"}'
+```
+
+- Login answers `{ "user": { "id", "username", "role" } }` and sets two `HttpOnly` cookies. The tokens are never in the answer body.
+  - `access_token`: 15 minutes, sent to `/api`.
+  - `refresh_token`: 7 days, sent only to `/api/auth`. The database keeps only its SHA-256 hash.
+- A wrong username and a wrong password give the same 401 "Wrong username or password".
+- 5 failed logins in 15 minutes per IP address give 429. Successful logins do not count.
+- When a request gives 401, call `POST /api/auth/refresh-token` once and repeat the request. It gives a new pair of cookies. A refresh token works only once: using an old one again ends all of that user's sessions.
+- `POST /api/auth/logout` ends the session and clears both cookies.
+- The cookies are `Secure` when `NODE_ENV` is `production`, and `SameSite=Lax`.
+
 ### Common errors
 
 - **413:** the request body is too large (over 100 KB).
+- **403:** a `POST`, `PUT`, `PATCH` or `DELETE` from another website (its `Origin` is not `CORS_ORIGIN`). Requests without `Origin`, like `curl`, are allowed.
 - **415:** a `POST` body that is not JSON.
 - **429:** the rate limit is reached. `POST /api/orders` and `POST /api/bookings` allow 20 requests in 15 minutes per IP address, together. The counts are kept in the server's memory, so the limit only works with one server.

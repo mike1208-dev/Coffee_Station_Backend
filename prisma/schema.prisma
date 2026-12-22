@@ -83,10 +83,26 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  passwordHash String
-  phone        String
-  role         Role
-  createdAt    DateTime @default(now())
+  id            String         @id @default(cuid())
+  username      String         @unique
+  passwordHash  String
+  phone         String
+  role          Role
+  createdAt     DateTime       @default(now())
+  refreshTokens RefreshToken[]
+}
+
+// Only the SHA-256 hash of a refresh token is saved, never the token.
+// usedAt is set when the token is swapped for a new one; using it again
+// means it was stolen, so all of that user's tokens are deleted.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
