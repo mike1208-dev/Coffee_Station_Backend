@@ -111,6 +111,7 @@ describe("GET /api/admin/bookings", () => {
   it.each([
     ["not a date", "?date=tomorrow"],
     ["an impossible date", "?date=2099-02-30"],
+    ["a date the database cannot store", "?date=0000-01-01"],
     ["a date with a time", "?date=2099-03-15T10:00"],
     ["two dates", `?date=${DAY}&date=${DAY}`],
     ["a limit over 100", `?date=${DAY}&limit=101`],
@@ -119,5 +120,11 @@ describe("GET /api/admin/bookings", () => {
     const res = await getBookings(query);
     expect(res.status).toBe(400);
     expect(res.body.error.message).toBeTruthy();
+  });
+
+  it("accepts the first day the database can store", async () => {
+    const res = await getBookings("?date=0001-01-01");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
   });
 });
