@@ -16,6 +16,13 @@ const envSchema = z.object({
     .min(1)
     .transform(Number)
     .pipe(z.number().int().min(0)),
+  // Signs the login tokens. Make one with: openssl rand -base64 48
+  JWT_SECRET: z
+    .string()
+    .refine(
+      (value) => Buffer.byteLength(value) >= 32,
+      "Must be at least 32 bytes",
+    ),
 });
 
 export const parseEnv = (source: NodeJS.ProcessEnv) => {

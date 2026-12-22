@@ -5,7 +5,7 @@ import { hashPassword, verifyPassword } from "./password.js";
 import { createUserSchema } from "./users.schema.js";
 import { adminExists, createAdmin } from "./users.service.js";
 
-// Only this file uses the User table, so it can clear the whole table.
+// Test files run one after another (vitest.config.ts), so this file can clear the whole table.
 beforeEach(async () => {
   await prisma.user.deleteMany();
 });
