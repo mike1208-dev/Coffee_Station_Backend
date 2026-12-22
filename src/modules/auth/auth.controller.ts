@@ -33,8 +33,11 @@ export const postRefreshToken = async (req: Request, res: Response) => {
     setAuthCookies(res, session);
     res.status(200).json({ user: session.user });
   } catch (error) {
-    // The old cookies no longer work, so the browser should drop them.
-    clearAuthCookies(res);
+    // Only a 401 means the cookies no longer work. After another error, such
+    // as a database hiccup, the token is still valid, so the cookies stay.
+    if (error instanceof AppError && error.statusCode === 401) {
+      clearAuthCookies(res);
+    }
     throw error;
   }
 };

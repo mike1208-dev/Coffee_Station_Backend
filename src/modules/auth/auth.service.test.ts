@@ -107,6 +107,18 @@ describe("refresh", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   });
 
+  it("deletes the user's expired tokens", async () => {
+    const { refreshToken } = await login("nick", PASSWORD);
+    await prisma.refreshToken.create({
+      data: { userId, tokenHash: "old", expiresAt: new Date(Date.now() - 1) },
+    });
+    await refresh(refreshToken);
+
+    const hashes = (await savedTokens()).map((t) => t.tokenHash);
+    expect(hashes).toHaveLength(2);
+    expect(hashes).not.toContain("old");
+  });
+
   it("rejects an unknown or expired token", async () => {
     await expect(refresh("unknown")).rejects.toMatchObject({ statusCode: 401 });
 

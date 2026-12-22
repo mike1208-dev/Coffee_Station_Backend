@@ -40,7 +40,12 @@ const toSessionUser = ({ id, username, role }: SessionUser): SessionUser => ({
 });
 
 // Saves the hash of a new refresh token and makes a new access token.
+// Login and refresh both come here, so old expired tokens of this user are
+// deleted here too, even for a user who never logs in again.
 const startSession = async (db: Db, user: SessionUser): Promise<Session> => {
+  await db.refreshToken.deleteMany({
+    where: { userId: user.id, expiresAt: { lte: new Date() } },
+  });
   const refreshToken = createRefreshToken();
   await db.refreshToken.create({
     data: {
@@ -66,11 +71,6 @@ export const login = async (
   if (!user || !passwordMatches) {
     throw new AppError(401, WRONG_LOGIN_MESSAGE);
   }
-
-  // Old expired tokens of this user are no longer needed.
-  await prisma.refreshToken.deleteMany({
-    where: { userId: user.id, expiresAt: { lte: new Date() } },
-  });
   return startSession(prisma, user);
 };
 

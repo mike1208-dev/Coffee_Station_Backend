@@ -1,5 +1,5 @@
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app.js";
 import { prisma } from "../../config/prisma.js";
 import { Role } from "../../generated/prisma/enums.js";
@@ -24,6 +24,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await prisma.user.deleteMany();
 });
 
@@ -176,6 +177,20 @@ describe("POST /api/auth/refresh-token", () => {
     const res = await postRefresh();
     expect(res.status).toBe(401);
     expectCleared(res);
+  });
+
+  it("keeps the cookies and the token when the database fails", async () => {
+    const { refresh } = await loginOk();
+    vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(
+      new Error("database is down"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await postRefresh(refresh);
+    expect(res.status).toBe(500);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+
+    expect((await postRefresh(refresh)).status).toBe(200);
   });
 });
 
