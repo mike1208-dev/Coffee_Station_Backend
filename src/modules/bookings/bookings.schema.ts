@@ -6,14 +6,7 @@ import {
   PHONE_MAX_LENGTH,
 } from "../../common/text.js";
 import { BookingTime } from "../../generated/prisma/enums.js";
-
-// "Today" is the calendar day in the server's local timezone.
-function today() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
+import { today } from "../../common/dates.js";
 
 const MAX_GUESTS = 10;
 const NOTE_MAX_LENGTH = 500;
