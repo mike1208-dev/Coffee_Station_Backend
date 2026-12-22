@@ -3,14 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app.js";
 import { prisma } from "../../config/prisma.js";
 import { Role } from "../../generated/prisma/enums.js";
-import { hashPassword } from "../users/password.js";
+import { hashPassword, verifyPassword } from "../users/password.js";
 import { loginLimitStore } from "./login-limiter.js";
+import { registerLimitStore } from "./register-limiter.js";
 
 const PASSWORD = "secret pass";
 let userId: string;
 
 beforeEach(async () => {
   loginLimitStore.resetAll();
+  registerLimitStore.resetAll();
   await prisma.user.deleteMany();
   const user = await prisma.user.create({
     data: {
@@ -67,6 +69,83 @@ const expectCleared = (res: request.Response) => {
     expect(cookies[name]?.header).toMatch(/Expires=Thu, 01 Jan 1970/);
   }
 };
+
+const postRegister = (body: object) =>
+  request(app).post("/api/auth/register").send(body);
+
+const NEW_CUSTOMER = {
+  username: "anna",
+  password: "1234",
+  phone: "555-9876",
+};
+
+describe("POST /api/auth/register", () => {
+  it("gives 201, the new Customer, and both login cookies", async () => {
+    const res = await postRegister({ ...NEW_CUSTOMER, username: " Anna " });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      user: { id: expect.any(String), username: "anna", role: Role.Customer },
+    });
+    const cookies = cookiesOf(res);
+    expect(cookies.access_token?.header).toMatch(/HttpOnly/);
+    expect(cookies.refresh_token?.value).toMatch(/^[\w-]{43}$/);
+    expect(JSON.stringify(res.body)).not.toContain(cookies.access_token!.value);
+
+    // The new refresh cookie works like one from login.
+    expect((await postRefresh(cookies.refresh_token!.value)).status).toBe(200);
+  });
+
+  it("saves a Customer with only a hash of the password", async () => {
+    await postRegister(NEW_CUSTOMER);
+
+    const saved = await prisma.user.findUniqueOrThrow({
+      where: { username: "anna" },
+    });
+    expect(saved.role).toBe(Role.Customer);
+    expect(saved.phone).toBe("555-9876");
+    expect(saved.passwordHash).not.toContain(NEW_CUSTOMER.password);
+    expect(await verifyPassword(saved.passwordHash, "1234")).toBe(true);
+  });
+
+  it("gives 409 for a taken username in any case", async () => {
+    const res = await postRegister({ ...NEW_CUSTOMER, username: "NICK" });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: { message: "This username is already taken" },
+    });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it.each([
+    ["a bad username", { username: "an na" }],
+    ["a short username", { username: "an" }],
+    ["a short password", { password: "123" }],
+    ["a missing phone", { phone: undefined }],
+    ["a role field", { role: Role.Admin }],
+  ])("gives 400 for %s", async (_name, change) => {
+    const res = await postRegister({ ...NEW_CUSTOMER, ...change });
+
+    expect(res.status).toBe(400);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it("gives 429 after 5 attempts, even successful ones", async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await postRegister({ ...NEW_CUSTOMER, username: `anna${i}` });
+      expect(res.status).toBe(201);
+    }
+
+    const res = await postRegister({ ...NEW_CUSTOMER, username: "anna5" });
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({
+      error: { message: "Too many sign-up attempts, please try again later" },
+    });
+  });
+});
 
 describe("POST /api/auth/login", () => {
   it("gives 200, the user, and both cookies", async () => {

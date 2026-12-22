@@ -36,6 +36,7 @@ Every error has the same shape: `{ "error": { "message": "..." } }`.
 | `GET /api/products`            | `curl "localhost:3000/api/products?category=Coffee"`   | 200, 400 for an unknown category                             |
 | `POST /api/orders`             | see below                                              | 201, 400, 403, 413, 415, 429                                 |
 | `POST /api/bookings`           | see below                                              | 201, 400, 403, 409 when the time slot is full, 413, 415, 429 |
+| `POST /api/auth/register`      | see below                                              | 201, 400, 403, 409 when the username is taken, 415, 429      |
 | `POST /api/auth/login`         | see below                                              | 200, 400, 401, 403, 415, 429                                 |
 | `POST /api/auth/refresh-token` | uses the refresh cookie                                | 200, 401, 403                                                |
 | `POST /api/auth/logout`        | uses the refresh cookie                                | 204, 403                                                     |
@@ -76,7 +77,20 @@ curl -X POST localhost:3000/api/bookings \
 - `note`: optional, up to 500 characters, may have several lines.
 - A time slot takes up to 40 guests in total. A booking that does not fit returns 409.
 
-### Login (`/api/auth`)
+### Register and login (`/api/auth`)
+
+```bash
+curl -X POST localhost:3000/api/auth/register -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -d '{"username":"anna","password":"<password>","phone":"555-0101"}'
+```
+
+- Register makes a `Customer` and logs them in: 201 with the same answer and cookies as login.
+- `username`: 3 to 30 English letters, numbers and symbols, no spaces. Saved trimmed and lowercased, so `Anna` and `anna` are the same user.
+- `password`: 4 to 128 characters. `phone`: up to 30 characters, one line of text.
+- Any other field, like `role`, gives 400. Only the admin script can make an `Admin`.
+- A taken username gives 409 "This username is already taken".
+- 5 register attempts in 15 minutes per IP address give 429. Successful ones count too.
 
 ```bash
 curl -X POST localhost:3000/api/auth/login -c cookies.txt \

@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { oneLineText, PHONE_MAX_LENGTH } from "../../common/text.js";
 
-// The frontend's formLimits.ts still has a password minimum of 12 and allows only
-// a-z, 0-9 and _ in usernames. It will be changed to match these rules later.
+// The frontend's formLimits.ts uses the same limits.
 export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 30;
 export const PASSWORD_MIN_LENGTH = 4;
@@ -42,6 +41,7 @@ export const passwordSchema = z
     `Password must be at most ${PASSWORD_MAX_LENGTH} characters`,
   );
 
+// Used by the create-user script and by register. Strict, so a `role` field is rejected.
 export const createUserSchema = z
   .object({
     username: usernameSchema,
