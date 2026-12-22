@@ -40,6 +40,7 @@ Every error has the same shape: `{ "error": { "message": "..." } }`.
 | `POST /api/auth/login`         | see below                                              | 200, 400, 401, 403, 415, 429                                 |
 | `POST /api/auth/refresh-token` | uses the refresh cookie                                | 200, 401, 403                                                |
 | `POST /api/auth/logout`        | uses the refresh cookie                                | 204, 403                                                     |
+| `GET /api/admin/bookings`      | see below                                              | 200, 400, 401, 403                                           |
 
 Any other path returns 404. An unexpected error returns 500.
 
@@ -106,6 +107,19 @@ curl -X POST localhost:3000/api/auth/login -c cookies.txt \
 - When a request gives 401, call `POST /api/auth/refresh-token` once and repeat the request. It gives a new pair of cookies. A refresh token works only once: using an old one again ends all of that user's sessions.
 - `POST /api/auth/logout` ends the session and clears both cookies.
 - The cookies are `Secure` when `NODE_ENV` is `production`, and `SameSite=Lax`.
+
+### Admin (`/api/admin`)
+
+Every `/api/admin` endpoint needs the admin's login cookie: no login gives 401, and a `Customer` gives 403 "You are not allowed to do this". This is checked first, so an unknown `/api/admin` path also gives 401 or 403, and gives 404 only to the admin.
+
+```bash
+curl "localhost:3000/api/admin/bookings?date=<YYYY-MM-DD>" -b cookies.txt
+```
+
+- `GET /api/admin/bookings` answers an array with the bookings of one day, with the guests' names and phone numbers.
+- `date` is optional: `YYYY-MM-DD`, any day. Without it, today (the server's timezone).
+- Sorted by time (`Morning`, `Afternoon`, `Evening`), then by when the booking was made.
+- `limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) work as in `GET /api/products`.
 
 ### Common errors
 
