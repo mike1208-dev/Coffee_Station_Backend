@@ -3,6 +3,8 @@ import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { Role } from "../../generated/prisma/enums.js";
 import { hashPassword, verifyPassword } from "../users/password.js";
+import type { CreateUserInput } from "../users/users.schema.js";
+import { createCustomer } from "../users/users.service.js";
 import {
   createAccessToken,
   createRefreshToken,
@@ -72,6 +74,21 @@ export const login = async (
     throw new AppError(401, WRONG_LOGIN_MESSAGE);
   }
   return startSession(prisma, user);
+};
+
+// Makes a new Customer and logs them in. The user and the first refresh token
+// are saved in one transaction, so there is never a user without a session.
+export const register = async (input: CreateUserInput): Promise<Session> => {
+  // Hash first: it is slow, and the transaction should stay short.
+  const passwordHash = await hashPassword(input.password);
+  return prisma.$transaction(async (tx) => {
+    const user = await createCustomer(tx, {
+      username: input.username,
+      phone: input.phone,
+      passwordHash,
+    });
+    return startSession(tx, user);
+  });
 };
 
 // Swaps a refresh token for a new pair. A token can be used only once:

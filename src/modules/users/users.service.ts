@@ -5,6 +5,8 @@ import { Role } from "../../generated/prisma/enums.js";
 import { hashPassword } from "./password.js";
 import type { CreateUserInput } from "./users.schema.js";
 
+export const USERNAME_TAKEN_MESSAGE = "This username is already taken";
+
 // The only unique value on User besides its new id is the username.
 const isDuplicateUsername = (error: unknown): boolean =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -42,7 +44,32 @@ export const createAdmin = async (input: CreateUserInput) => {
     });
   } catch (error) {
     if (isDuplicateUsername(error)) {
-      throw new AppError(409, "This username is already taken");
+      throw new AppError(409, USERNAME_TAKEN_MESSAGE);
+    }
+    throw error;
+  }
+};
+
+interface NewCustomer {
+  username: string;
+  phone: string;
+  passwordHash: string;
+}
+
+// The role is always Customer: it is set here and never read from the request.
+// `db` can be a transaction, so register can start the session in the same one.
+export const createCustomer = async (
+  db: Prisma.TransactionClient,
+  { username, phone, passwordHash }: NewCustomer,
+) => {
+  try {
+    return await db.user.create({
+      data: { username, phone, passwordHash, role: Role.Customer },
+      select: { id: true, username: true, role: true },
+    });
+  } catch (error) {
+    if (isDuplicateUsername(error)) {
+      throw new AppError(409, USERNAME_TAKEN_MESSAGE);
     }
     throw error;
   }

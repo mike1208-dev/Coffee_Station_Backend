@@ -78,8 +78,10 @@ model Booking {
   @@index([date, time])
 }
 
+// Customers register themselves; the one Admin is made by the create-user script.
 enum Role {
   Admin
+  Customer
 }
 
 model User {

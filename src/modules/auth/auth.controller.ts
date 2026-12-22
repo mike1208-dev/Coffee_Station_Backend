@@ -7,11 +7,13 @@ import {
   REFRESH_COOKIE,
   setAuthCookies,
 } from "./auth.cookies.js";
+import { createUserSchema } from "../users/users.schema.js";
 import { loginSchema } from "./auth.schema.js";
 import {
   login,
   logout,
   refresh,
+  register,
   SESSION_ENDED_MESSAGE,
 } from "./auth.service.js";
 
@@ -21,6 +23,13 @@ export const postLogin = async (req: Request, res: Response) => {
   const session = await login(username, password);
   setAuthCookies(res, session);
   res.status(200).json({ user: session.user });
+};
+
+// A new Customer is logged in at once, with the same cookies as login.
+export const postRegister = async (req: Request, res: Response) => {
+  const session = await register(validate(createUserSchema, req.body));
+  setAuthCookies(res, session);
+  res.status(201).json({ user: session.user });
 };
 
 export const postRefreshToken = async (req: Request, res: Response) => {
