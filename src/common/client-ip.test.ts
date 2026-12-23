@@ -46,6 +46,13 @@ describe("clientIp", () => {
       },
     ],
     [
+      "the secret with one character less",
+      {
+        "X-Proxy-Secret": env.PROXY_SECRET.slice(0, -1),
+        "X-Visitor-IP": "203.0.113.7",
+      },
+    ],
+    [
       "a visitor IP that is not an IP",
       { "X-Proxy-Secret": env.PROXY_SECRET, "X-Visitor-IP": "not-an-ip" },
     ],
