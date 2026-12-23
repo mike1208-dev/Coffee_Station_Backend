@@ -1,5 +1,6 @@
 import { MemoryStore, rateLimit } from "express-rate-limit";
 import { AppError } from "../../common/app-error.js";
+import { rateLimitKey } from "../../common/client-ip.js";
 
 // At most 5 register attempts per IP address in 15 minutes.
 // Successful ones count too, so one IP address cannot make many accounts.
@@ -14,6 +15,7 @@ export const registerLimiter = rateLimit({
   windowMs: REGISTER_WINDOW_MS,
   limit: REGISTER_MAX_ATTEMPTS,
   store: registerLimitStore,
+  keyGenerator: rateLimitKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler: (_req, _res, next) => {

@@ -8,6 +8,7 @@ vi.mock("../config/env.js", async (importOriginal) => {
 });
 
 const { app } = await import("../app.js");
+const { env } = await import("../config/env.js");
 
 describe("write limiter", () => {
   it("allows 20 order and booking requests, then returns 429", async () => {
@@ -46,5 +47,17 @@ describe("write limiter", () => {
 
     expect(fakeFirstEntry.status).toBe(429);
     expect(otherClient.status).toBe(400);
+  });
+
+  it("counts each visitor behind the website proxy separately", async () => {
+    const send = (visitorIp: string) =>
+      request(app)
+        .post("/api/orders")
+        .set({ "X-Proxy-Secret": env.PROXY_SECRET, "X-Visitor-IP": visitorIp })
+        .send({});
+    for (let i = 0; i < 20; i++) await send("203.0.113.7");
+
+    expect((await send("203.0.113.7")).status).toBe(429);
+    expect((await send("198.51.100.1")).status).toBe(400);
   });
 });

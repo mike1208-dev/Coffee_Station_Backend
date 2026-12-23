@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app.js";
+import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { Role } from "../../generated/prisma/enums.js";
 import { hashPassword, verifyPassword } from "../users/password.js";
@@ -227,6 +228,52 @@ describe("POST /api/auth/login", () => {
     expect(blocked.body).toEqual({
       error: { message: "Too many login attempts, please try again later" },
     });
+  });
+});
+
+describe("rate limits behind the website proxy", () => {
+  const wrongLoginFrom = (headers: Record<string, string>) =>
+    request(app)
+      .post("/api/auth/login")
+      .set(headers)
+      .send({ username: "nick", password: "wrong pass" });
+  const fromProxy = (visitorIp: string) => ({
+    "X-Proxy-Secret": env.PROXY_SECRET,
+    "X-Visitor-IP": visitorIp,
+  });
+
+  it("counts each visitor on their own", async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await wrongLoginFrom(fromProxy("203.0.113.7"))).status).toBe(401);
+    }
+    expect((await wrongLoginFrom(fromProxy("203.0.113.7"))).status).toBe(429);
+    expect((await wrongLoginFrom(fromProxy("198.51.100.1"))).status).toBe(401);
+  });
+
+  it("counts sign-ups per visitor too", async () => {
+    const registerFrom = (visitorIp: string, username: string) =>
+      request(app)
+        .post("/api/auth/register")
+        .set(fromProxy(visitorIp))
+        .send({ username, password: "1234", phone: "555-9876" });
+
+    for (let i = 0; i < 5; i++) {
+      expect((await registerFrom("203.0.113.7", `anna${i}`)).status).toBe(201);
+    }
+    expect((await registerFrom("203.0.113.7", "anna5")).status).toBe(429);
+    expect((await registerFrom("198.51.100.1", "anna6")).status).toBe(201);
+  });
+
+  it("ignores X-Visitor-IP without the right secret", async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await wrongLoginFrom({
+        "X-Proxy-Secret": "wrong",
+        "X-Visitor-IP": `203.0.113.${i}`,
+      });
+      expect(res.status).toBe(401);
+    }
+    const res = await wrongLoginFrom({ "X-Visitor-IP": "203.0.113.99" });
+    expect(res.status).toBe(429);
   });
 });
 
