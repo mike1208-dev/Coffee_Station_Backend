@@ -108,9 +108,13 @@ describe("PATCH /api/users/me", () => {
       .send({ phone: " 555-9999 " });
 
     expect(res.status).toBe(200);
-    expect(res.body.user).toMatchObject({
-      username: "anna",
-      phone: "555-9999",
+    expect(res.body).toEqual({
+      user: {
+        id: customerId,
+        username: "anna",
+        phone: "555-9999",
+        role: Role.Customer,
+      },
     });
     const saved = await prisma.user.findUniqueOrThrow({
       where: { id: customerId },
@@ -156,6 +160,17 @@ describe("PATCH /api/users/me", () => {
       .send("phone=555");
     expect(res.status).toBe(415);
   });
+
+  it("gives 401 when the account no longer exists", async () => {
+    const { cookie } = await loginAs("anna");
+    await prisma.user.delete({ where: { id: customerId } });
+
+    const res = await request(app)
+      .patch("/api/users/me")
+      .set("Cookie", cookie)
+      .send({ phone: "555-9999" });
+    expect(res.status).toBe(401);
+  });
 });
 
 describe("DELETE /api/users/me", () => {
@@ -174,6 +189,10 @@ describe("DELETE /api/users/me", () => {
     expect(
       await prisma.refreshToken.count({ where: { userId: customerId } }),
     ).toBe(0);
+    // Only the caller is deleted.
+    expect(
+      await prisma.user.findUnique({ where: { username: "nick" } }),
+    ).not.toBeNull();
 
     const refresh = await request(app)
       .post("/api/auth/refresh-token")
@@ -224,5 +243,19 @@ describe("DELETE /api/users/me", () => {
       error: { message: "The admin account cannot be deleted" },
     });
     expect(await prisma.user.count({ where: { role: Role.Admin } })).toBe(1);
+  });
+
+  it("gives 415 for a body that is not JSON", async () => {
+    const { cookie } = await loginAs("anna");
+    const res = await request(app)
+      .delete("/api/users/me")
+      .set("Cookie", cookie)
+      .set("Content-Type", "text/plain")
+      .send("password");
+
+    expect(res.status).toBe(415);
+    expect(
+      await prisma.user.findUnique({ where: { id: customerId } }),
+    ).not.toBeNull();
   });
 });
