@@ -205,6 +205,16 @@ describe("GET /api/admin/orders", () => {
     expect(namesOf(res)).toEqual(["End of day", "Start of day"]);
   });
 
+  it("finds an order of the years 0-99 (not read as 19xx)", async () => {
+    const created = new Date(2000, 5, 15, 10, 0);
+    created.setFullYear(50);
+    await addOrder("Year 50", created);
+
+    const res = await getOrders("?date=0050-06-15");
+    expect(res.status).toBe(200);
+    expect(namesOf(res)).toEqual(["Year 50"]);
+  });
+
   it("gives pages of at most `limit` orders", async () => {
     for (const [i, name] of ["C", "B", "A"].entries()) {
       await addOrder(name, new Date(2099, 4, 2, 9, i));
