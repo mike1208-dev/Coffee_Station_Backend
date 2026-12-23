@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../../common/require-auth.js";
 import { requireRole } from "../../common/require-role.js";
 import { Role } from "../../generated/prisma/enums.js";
-import { getBookingsOfDay } from "./admin.controller.js";
+import { getBookingsOfDay, getOrders } from "./admin.controller.js";
 
 export const adminRouter = Router();
 
@@ -10,3 +10,4 @@ export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole(Role.Admin));
 
 adminRouter.get("/bookings", getBookingsOfDay);
+adminRouter.get("/orders", getOrders);

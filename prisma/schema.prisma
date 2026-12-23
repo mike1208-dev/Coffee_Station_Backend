@@ -43,6 +43,9 @@ model Order {
   totalPrice   Decimal     @db.Decimal(10, 2)
   createdAt    DateTime    @default(now())
   items        OrderItem[]
+
+  // The admin's order list is sorted newest first.
+  @@index([createdAt])
 }
 
 model OrderItem {
