@@ -11,6 +11,7 @@ It serves the menu and saves orders and table bookings in PostgreSQL.
 4. `npm test`
 5. `npm run db:migrate` and `npx prisma db seed` (dev database), then `npm run dev`
 6. `npm run user:create -- <username>` creates the admin (only one is allowed). It asks for the phone and the password. On the live server, `tsx` is not installed, so run `npm run build` and then `node dist/scripts/create-user.js <username>`.
+7. `npm run user:reset-password -- <username>` sets a new password for a user who forgot theirs. It asks for the new password twice (4 to 128 characters) without showing it, saves only its hash, and ends all of that user's old logins. An unknown username changes nothing. On the live server: `node dist/scripts/reset-password.js <username>` after `npm run build`.
 
 ## Settings
 

@@ -74,3 +74,20 @@ export const createCustomer = async (
     throw error;
   }
 };
+
+// For the reset-password script: the admin sets a new password for a user
+// who forgot theirs. Every old login of that user ends.
+// `username` must already be trimmed and lowercased (usernameSchema does it).
+export const resetPassword = async (username: string, newPassword: string) => {
+  const user = await prisma.user.findUnique({ where: { username } });
+  if (!user) {
+    throw new AppError(404, "No user with this username");
+  }
+  // Hash first: it is slow, and the transaction should stay short.
+  const passwordHash = await hashPassword(newPassword);
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
+  ]);
+  return { username: user.username };
+};
