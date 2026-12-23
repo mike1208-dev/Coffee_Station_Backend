@@ -2,8 +2,9 @@ import type { Request } from "express";
 import { MemoryStore, rateLimit } from "express-rate-limit";
 import { AppError } from "../../common/app-error.js";
 
-// At most 5 failed password changes per user in 15 minutes, so the endpoint
-// cannot be used to guess the current password. Successful changes do not count.
+// At most 5 failed password tries per user in 15 minutes, together for
+// changing the password and deleting the account, so neither can be used to
+// guess the current password. Successful requests do not count.
 const PASSWORD_CHANGE_WINDOW_MS = 15 * 60 * 1000;
 const PASSWORD_CHANGE_MAX_FAILURES = 5;
 
@@ -23,10 +24,7 @@ export const passwordChangeLimiter = rateLimit({
   legacyHeaders: false,
   handler: (_req, _res, next) => {
     next(
-      new AppError(
-        429,
-        "Too many password change attempts, please try again later",
-      ),
+      new AppError(429, "Too many password attempts, please try again later"),
     );
   },
 });

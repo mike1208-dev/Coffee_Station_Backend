@@ -15,5 +15,6 @@ usersRouter.use(requireAuth);
 
 usersRouter.get("/me", getMe);
 usersRouter.patch("/me", patchMe);
-usersRouter.delete("/me", deleteMe);
+// Both check the current password, so both share the failed-try limit.
+usersRouter.delete("/me", passwordChangeLimiter, deleteMe);
 usersRouter.patch("/me/password", passwordChangeLimiter, patchMyPassword);

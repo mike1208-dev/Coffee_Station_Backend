@@ -44,7 +44,7 @@ Every error has the same shape: `{ "error": { "message": "..." } }`.
 | `POST /api/auth/logout`        | uses the refresh cookie                                | 204, 403                                                     |
 | `GET /api/users/me`            | see below                                              | 200, 401                                                     |
 | `PATCH /api/users/me`          | see below                                              | 200, 400, 401, 403, 415                                      |
-| `DELETE /api/users/me`         | see below                                              | 204, 400, 401, 403, 409 for the admin, 415                   |
+| `DELETE /api/users/me`         | see below                                              | 204, 400, 401, 403, 409 for the admin, 415, 429              |
 | `PATCH /api/users/me/password` | see below                                              | 200, 400, 401, 403, 415, 429                                 |
 | `GET /api/admin/bookings`      | see below                                              | 200, 400, 401, 403                                           |
 
@@ -128,7 +128,7 @@ curl -X DELETE localhost:3000/api/users/me -b cookies.txt -c cookies.txt \
 
 - `GET` answers `{ "user": { "id", "username", "phone", "role" } }`.
 - `PATCH` changes only `phone` (up to 30 characters, one line) and answers the updated user. Any other field gives 400.
-- `DELETE` needs the current `password`. A wrong one gives 400 "Password is wrong" (not 401, which means "log in again"). It deletes the account and its sessions, clears both cookies and answers 204. The admin's account cannot be deleted (409).
+- `DELETE` needs the current `password`. A wrong one gives 400 "Password is wrong" (not 401, which means "log in again"). It deletes the account and its sessions, clears both cookies and answers 204. The admin's account cannot be deleted (409). Wrong passwords count toward the limit below.
 
 ```bash
 curl -X PATCH localhost:3000/api/users/me/password -b cookies.txt -c cookies.txt \
@@ -138,7 +138,7 @@ curl -X PATCH localhost:3000/api/users/me/password -b cookies.txt -c cookies.txt
 
 - `PATCH /api/users/me/password` takes `currentPassword` and `newPassword` (4 to 128 characters, spaces kept). A wrong current password gives 400 "Current password is wrong"; the same password again gives 400.
 - On success it ends every session of the user, so other devices must log in again. This device gets a new pair of cookies and `{ "user" }` with 200, so it stays logged in.
-- 5 failed tries in 15 minutes per account give 429. Successful changes do not count.
+- 5 failed tries in 15 minutes per account give 429, counted together with `DELETE /api/users/me`. Successful requests do not count.
 
 ### Admin (`/api/admin`)
 

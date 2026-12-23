@@ -260,6 +260,47 @@ describe("DELETE /api/users/me", () => {
       await prisma.user.findUnique({ where: { id: customerId } }),
     ).not.toBeNull();
   });
+
+  it("gives 429 after 5 wrong passwords and keeps the account", async () => {
+    const { cookie } = await loginAs("anna");
+    const deleteMe = (password: string) =>
+      request(app)
+        .delete("/api/users/me")
+        .set("Cookie", cookie)
+        .send({ password });
+    for (let i = 0; i < 5; i++) {
+      expect((await deleteMe("wrong pass")).status).toBe(400);
+    }
+
+    const sixth = await deleteMe(PASSWORD);
+    expect(sixth.status).toBe(429);
+    expect(sixth.body).toEqual({
+      error: { message: "Too many password attempts, please try again later" },
+    });
+    expect(
+      await prisma.user.findUnique({ where: { id: customerId } }),
+    ).not.toBeNull();
+  });
+
+  it("shares the limit with changing the password", async () => {
+    const { cookie } = await loginAs("anna");
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app)
+        .patch("/api/users/me/password")
+        .set("Cookie", cookie)
+        .send({ currentPassword: "wrong pass", newPassword: "new pass 2" });
+      expect(res.status).toBe(400);
+    }
+
+    const res = await request(app)
+      .delete("/api/users/me")
+      .set("Cookie", cookie)
+      .send({ password: PASSWORD });
+    expect(res.status).toBe(429);
+    expect(
+      await prisma.user.findUnique({ where: { id: customerId } }),
+    ).not.toBeNull();
+  });
 });
 
 describe("PATCH /api/users/me/password", () => {
@@ -394,7 +435,7 @@ describe("PATCH /api/users/me/password", () => {
     expect(sixth.status).toBe(429);
     expect(sixth.body).toEqual({
       error: {
-        message: "Too many password change attempts, please try again later",
+        message: "Too many password attempts, please try again later",
       },
     });
 
