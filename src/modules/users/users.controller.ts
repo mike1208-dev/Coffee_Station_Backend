@@ -1,8 +1,13 @@
 import type { Request, Response } from "express";
 import { AppError } from "../../common/app-error.js";
 import { validate } from "../../common/validate.js";
-import { clearAuthCookies } from "../auth/auth.cookies.js";
-import { deleteAccountSchema, updateProfileSchema } from "./users.schema.js";
+import { clearAuthCookies, setAuthCookies } from "../auth/auth.cookies.js";
+import { changePassword } from "../auth/auth.service.js";
+import {
+  changePasswordSchema,
+  deleteAccountSchema,
+  updateProfileSchema,
+} from "./users.schema.js";
 import { deleteAccount, getProfile, updatePhone } from "./users.service.js";
 
 // requireAuth runs first on this router, so req.user is always set here.
@@ -30,4 +35,16 @@ export const deleteMe = async (req: Request, res: Response) => {
   await deleteAccount(userId, password);
   clearAuthCookies(res);
   res.status(204).end();
+};
+
+// Other devices are logged out; this one gets new cookies and stays logged in.
+export const patchMyPassword = async (req: Request, res: Response) => {
+  const userId = userIdOf(req);
+  const { currentPassword, newPassword } = validate(
+    changePasswordSchema,
+    req.body,
+  );
+  const session = await changePassword(userId, currentPassword, newPassword);
+  setAuthCookies(res, session);
+  res.status(200).json({ user: session.user });
 };

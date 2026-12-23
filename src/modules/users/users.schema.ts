@@ -66,3 +66,14 @@ export const deleteAccountSchema = z
       .max(PASSWORD_MAX_LENGTH, "Password is wrong"),
   })
   .strict();
+
+// PATCH /api/users/me/password. The new password follows the register rules.
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: "Current password is required" })
+      .min(1, "Current password is required")
+      .max(PASSWORD_MAX_LENGTH, "Current password is wrong"),
+    newPassword: passwordSchema,
+  })
+  .strict();
