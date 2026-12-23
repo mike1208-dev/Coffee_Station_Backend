@@ -3,6 +3,7 @@ import { parseEnv } from "./env.schema.js";
 
 // Fake, only for these tests.
 const JWT_SECRET = "test-secret-that-is-at-least-32-bytes";
+const PROXY_SECRET = "test-proxy-secret-at-least-32-bytes";
 
 describe("parseEnv", () => {
   it("returns typed values", () => {
@@ -14,6 +15,7 @@ describe("parseEnv", () => {
         CORS_ORIGIN: "http://localhost:5173",
         TRUST_PROXY: "0",
         JWT_SECRET,
+        PROXY_SECRET,
       }),
     ).toEqual({
       NODE_ENV: "test",
@@ -22,6 +24,7 @@ describe("parseEnv", () => {
       CORS_ORIGIN: "http://localhost:5173",
       TRUST_PROXY: 0,
       JWT_SECRET,
+      PROXY_SECRET,
     });
   });
 
@@ -34,6 +37,7 @@ describe("parseEnv", () => {
         CORS_ORIGIN: "http://localhost:5173",
         TRUST_PROXY: "0",
         JWT_SECRET,
+        PROXY_SECRET,
       }),
     ).not.toThrow();
   });
@@ -46,6 +50,7 @@ describe("parseEnv", () => {
       CORS_ORIGIN: "http://localhost:5173/",
       TRUST_PROXY: "0",
       JWT_SECRET,
+      PROXY_SECRET,
     });
 
     expect(env.CORS_ORIGIN).toBe("http://localhost:5173");
@@ -60,6 +65,7 @@ describe("parseEnv", () => {
         CORS_ORIGIN: "http://localhost:5173",
         TRUST_PROXY: "0",
         JWT_SECRET: "a".repeat(32),
+        PROXY_SECRET: "b".repeat(32),
       }),
     ).not.toThrow();
   });
@@ -87,6 +93,31 @@ describe("parseEnv", () => {
         JWT_SECRET: "a".repeat(31),
       },
       /JWT_SECRET: Must be at least 32 bytes/,
+    ],
+    [
+      "missing PROXY_SECRET",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
+        JWT_SECRET,
+      },
+      /PROXY_SECRET:/,
+    ],
+    [
+      "PROXY_SECRET shorter than 32 bytes",
+      {
+        NODE_ENV: "test",
+        PORT: "3000",
+        DATABASE_URL: "postgresql://localhost/db",
+        CORS_ORIGIN: "http://localhost:5173",
+        TRUST_PROXY: "0",
+        JWT_SECRET,
+        PROXY_SECRET: "a".repeat(31),
+      },
+      /PROXY_SECRET: Must be at least 32 bytes/,
     ],
     [
       "missing TRUST_PROXY",

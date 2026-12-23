@@ -16,14 +16,15 @@ It serves the menu and saves orders and table bookings in PostgreSQL.
 
 All settings are required. The server stops at startup if one is missing or wrong.
 
-| Setting        | Example                                                | What it does                                                                                                                                                                     |
-| -------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`     | `development`                                          | `development`, `test` or `production`.                                                                                                                                           |
-| `PORT`         | `3000`                                                 | The port the server listens on.                                                                                                                                                  |
-| `DATABASE_URL` | `postgresql://USER:PASS@localhost:5433/coffee_station` | The PostgreSQL connection.                                                                                                                                                       |
-| `CORS_ORIGIN`  | `http://localhost:5173`                                | The only website allowed to call the API from a browser. On the live server, set it to the frontend's address, for example `https://coffee-station.example.com`.                 |
-| `TRUST_PROXY`  | `0`                                                    | How many proxies sit in front of the server. `0` on your computer. On the live server, set it to the number of proxies (usually `1`), so the rate limit sees the real client IP. |
-| `JWT_SECRET`   | `openssl rand -base64 48`                              | Signs the login tokens. At least 32 bytes. Make a new random one for each place (your computer, tests, live server) and never commit it.                                         |
+| Setting        | Example                                                | What it does                                                                                                                                                                             |
+| -------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`     | `development`                                          | `development`, `test` or `production`.                                                                                                                                                   |
+| `PORT`         | `3000`                                                 | The port the server listens on.                                                                                                                                                          |
+| `DATABASE_URL` | `postgresql://USER:PASS@localhost:5433/coffee_station` | The PostgreSQL connection.                                                                                                                                                               |
+| `CORS_ORIGIN`  | `http://localhost:5173`                                | The only website allowed to call the API from a browser. On the live server, set it to the frontend's address, for example `https://coffee-station.example.com`.                         |
+| `TRUST_PROXY`  | `0`                                                    | How many proxies sit in front of the server. `0` on your computer, `1` on Render. Used for calls straight to the server; calls from the website use `X-Visitor-IP` (see `PROXY_SECRET`). |
+| `JWT_SECRET`   | `openssl rand -base64 48`                              | Signs the login tokens. At least 32 bytes. Make a new random one for each place (your computer, tests, live server) and never commit it.                                                 |
+| `PROXY_SECRET` | `openssl rand -base64 48`                              | Shared with the website's proxy (Cloudflare Pages), the same value in both places. At least 32 bytes. Never commit it.                                                                   |
 
 ## Endpoints
 
@@ -120,6 +121,10 @@ curl "localhost:3000/api/admin/bookings?date=<YYYY-MM-DD>" -b cookies.txt
 - `date` is optional: `YYYY-MM-DD`, any day. Without it, today (the server's timezone).
 - Sorted by time (`Morning`, `Afternoon`, `Evening`), then by when the booking was made.
 - `limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) work as in `GET /api/products`.
+
+### Rate limits and the website proxy
+
+The website sends its API calls through a Cloudflare Pages Function, so they all reach the server from Cloudflare's address. The function adds `X-Visitor-IP` (the visitor's address) and `X-Proxy-Secret`. The rate limits (login, register, orders and bookings) count by `X-Visitor-IP` only when `X-Proxy-Secret` equals `PROXY_SECRET`. Otherwise, as with a direct call, they count by the caller's address (`TRUST_PROXY`), so a direct caller cannot fake a visitor address.
 
 ### Common errors
 

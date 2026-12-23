@@ -1,5 +1,6 @@
 import { MemoryStore, rateLimit } from "express-rate-limit";
 import { AppError } from "../../common/app-error.js";
+import { rateLimitKey } from "../../common/client-ip.js";
 
 // At most 5 failed logins per IP address in 15 minutes.
 // Successful logins do not count, so a user on several devices is not blocked.
@@ -15,6 +16,7 @@ export const loginLimiter = rateLimit({
   limit: LOGIN_MAX_FAILURES,
   skipSuccessfulRequests: true,
   store: loginLimitStore,
+  keyGenerator: rateLimitKey,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler: (_req, _res, next) => {
