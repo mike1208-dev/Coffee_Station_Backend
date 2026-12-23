@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  multiLineText,
-  NAME_MAX_LENGTH,
-  oneLineText,
-  PHONE_MAX_LENGTH,
-} from "../../common/text.js";
+import { multiLineText } from "../../common/text.js";
 import { BookingTime } from "../../generated/prisma/enums.js";
 import { today } from "../../common/dates.js";
 
@@ -12,10 +7,10 @@ const MAX_GUESTS = 10;
 const NOTE_MAX_LENGTH = 500;
 const GUESTS_MESSAGE = `Number of guests must be a whole number from 1 to ${MAX_GUESTS}`;
 
+// No name or phone: the server copies them from the logged-in user, and the
+// strict schema rejects them if they are sent.
 export const createBookingSchema = z
   .object({
-    name: oneLineText("Name", NAME_MAX_LENGTH),
-    phone: oneLineText("Phone number", PHONE_MAX_LENGTH),
     date: z.iso
       .date({ error: "Date must be a valid date (YYYY-MM-DD)" })
       .refine((date) => date >= today(), "Date cannot be in the past")

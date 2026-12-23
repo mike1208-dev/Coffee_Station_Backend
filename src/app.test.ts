@@ -108,7 +108,7 @@ describe("Origin check", () => {
 
 describe("request handling", () => {
   it("returns 400, not 415, for a POST with no body", async () => {
-    const res = await request(app).post("/api/orders");
+    const res = await request(app).post("/api/auth/login");
 
     expect(res.status).toBe(400);
   });

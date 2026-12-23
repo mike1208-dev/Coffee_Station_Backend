@@ -1,11 +1,13 @@
 import { BadRequestError } from "../../common/app-error.js";
 import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
+import {
+  getCustomerDetails,
+  rethrowIfUserGone,
+} from "../users/customer-details.js";
 import { generateOrderNumber } from "./order-number.js";
 
 interface CreateOrderInput {
-  customerName: string;
-  phone: string;
   items: { productId: string; quantity: number }[];
 }
 
@@ -19,7 +21,9 @@ const isDuplicateOrderNumber = (error: unknown): boolean =>
   error.code === "P2002" &&
   error.meta?.modelName === "Order";
 
-export async function createOrder(input: CreateOrderInput) {
+// The order belongs to `userId`, from the access token (never from the body).
+export async function createOrder(userId: string, input: CreateOrderInput) {
+  const customer = await getCustomerDetails(prisma, userId);
   const productIds = input.items.map((item) => item.productId);
   const products = await prisma.product.findMany({
     where: { id: { in: productIds } },
@@ -47,8 +51,9 @@ export async function createOrder(input: CreateOrderInput) {
       return await prisma.order.create({
         data: {
           orderNumber: generateOrderNumber(),
-          customerName: input.customerName,
-          phone: input.phone,
+          customerName: customer.name,
+          phone: customer.phone,
+          userId: customer.userId,
           totalPrice,
           items: { create: orderItemsData },
         },
@@ -59,7 +64,7 @@ export async function createOrder(input: CreateOrderInput) {
         !isDuplicateOrderNumber(error) ||
         attempt >= MAX_ORDER_NUMBER_ATTEMPTS
       ) {
-        throw error;
+        return rethrowIfUserGone(error, userId);
       }
     }
   }

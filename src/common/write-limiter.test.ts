@@ -10,13 +10,15 @@ vi.mock("../config/env.js", async (importOriginal) => {
 const { app } = await import("../app.js");
 const { env } = await import("../config/env.js");
 
+// The requests have no login, so they get 401: the limiter runs before
+// requireAuth, so they still count.
 describe("write limiter", () => {
   it("allows 20 order and booking requests, then returns 429", async () => {
     for (let i = 0; i < 10; i++) {
       const order = await request(app).post("/api/orders").send({});
-      expect(order.status).toBe(400);
+      expect(order.status).toBe(401);
       const booking = await request(app).post("/api/bookings").send({});
-      expect(booking.status).toBe(400);
+      expect(booking.status).toBe(401);
     }
 
     const res = await request(app).post("/api/orders").send({});
@@ -46,7 +48,7 @@ describe("write limiter", () => {
     const otherClient = await send("2.2.2.2");
 
     expect(fakeFirstEntry.status).toBe(429);
-    expect(otherClient.status).toBe(400);
+    expect(otherClient.status).toBe(401);
   });
 
   it("counts each visitor behind the website proxy separately", async () => {
@@ -58,6 +60,6 @@ describe("write limiter", () => {
     for (let i = 0; i < 20; i++) await send("203.0.113.7");
 
     expect((await send("203.0.113.7")).status).toBe(429);
-    expect((await send("198.51.100.1")).status).toBe(400);
+    expect((await send("198.51.100.1")).status).toBe(401);
   });
 });
