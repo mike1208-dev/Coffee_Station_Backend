@@ -447,4 +447,19 @@ describe("PATCH /api/users/me/password", () => {
     });
     expect(res.status).toBe(200);
   });
+
+  // 6 changes hash 6 passwords, which is slow, so this test gets more time.
+  it("does not count successful changes", { timeout: 30_000 }, async () => {
+    const { cookie } = await loginAs("anna");
+    let current = PASSWORD;
+    for (let i = 0; i < 6; i++) {
+      const next = `new pass ${i}`;
+      const res = await changePassword(cookie, {
+        currentPassword: current,
+        newPassword: next,
+      });
+      expect(res.status).toBe(200);
+      current = next;
+    }
+  });
 });
