@@ -130,3 +130,35 @@ export const logout = async (refreshToken: string): Promise<void> => {
     where: { tokenHash: hashToken(refreshToken) },
   });
 };
+
+// Saves a new password and ends every session of the user (all other devices
+// are logged out). The device that asked gets a new session at once, so it
+// stays logged in. 400 (not 401) for a wrong current password: the frontend
+// reads 401 as "session ended".
+export const changePassword = async (
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<Session> => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError(401, "Please log in");
+  }
+  if (!(await verifyPassword(user.passwordHash, currentPassword))) {
+    throw new AppError(400, "Current password is wrong");
+  }
+  if (newPassword === currentPassword) {
+    throw new AppError(
+      400,
+      "New password must be different from the current one",
+    );
+  }
+
+  // Hash first: it is slow, and the transaction should stay short.
+  const passwordHash = await hashPassword(newPassword);
+  return prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+    await tx.refreshToken.deleteMany({ where: { userId } });
+    return startSession(tx, user);
+  });
+};
