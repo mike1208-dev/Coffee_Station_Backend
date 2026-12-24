@@ -215,6 +215,96 @@ describe("GET /api/admin/orders", () => {
     expect(namesOf(res)).toEqual(["Year 50"]);
   });
 
+  // The day starts at the admin's midnight: 2099-05-02 00:00 is 05-01 15:00 UTC
+  // in Tokyo (-540) and 05-02 08:00 UTC in Los Angeles (480, summer time is 420
+  // but the browser sends what it has on that day).
+  it.each([
+    ["Tokyo", "-540", "2099-05-01T15:00:00.000Z"],
+    ["Los Angeles", "480", "2099-05-02T08:00:00.000Z"],
+  ])(
+    "with `offset` gives the orders of the admin's day (%s)",
+    async (_zone, offset, midnight) => {
+      const at = (ms: number) => new Date(new Date(midnight).getTime() + ms);
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      await addOrder("Day before", at(-1000));
+      await addOrder("Start of day", at(0));
+      await addOrder("End of day", at(DAY_MS - 1000));
+      await addOrder("Day after", at(DAY_MS));
+
+      const res = await getOrders(`?date=2099-05-02&offset=${offset}`);
+      expect(res.status).toBe(200);
+      expect(namesOf(res)).toEqual(["End of day", "Start of day"]);
+    },
+  );
+
+  // Los Angeles on a summer time change day: the browser sends the time zone at
+  // midnight (`offset`) and at the next midnight (`endOffset`).
+  it.each([
+    // Back to winter time: 2099-11-01 is 25 hours, 07:00Z to 08:00Z the next day.
+    ["25", "420", "480", "2099-11-01T07:00:00.000Z", 25],
+    // Into summer time: 2099-03-08 is 23 hours, 08:00Z to 07:00Z the next day.
+    ["23", "480", "420", "2099-03-08T08:00:00.000Z", 23],
+  ])(
+    "with `endOffset` gives a %s-hour day on a summer time change",
+    async (_hours, offset, endOffset, midnight, hours) => {
+      const at = (ms: number) => new Date(new Date(midnight).getTime() + ms);
+      const HOUR_MS = 60 * 60 * 1000;
+      await addOrder("Day before", at(-1000));
+      await addOrder("Start of day", at(0));
+      await addOrder("End of day", at(hours * HOUR_MS - 1000));
+      await addOrder("Day after", at(hours * HOUR_MS));
+
+      const day = midnight.slice(0, 10);
+      const res = await getOrders(
+        `?date=${day}&offset=${offset}&endOffset=${endOffset}`,
+      );
+      expect(res.status).toBe(200);
+      expect(namesOf(res)).toEqual(["End of day", "Start of day"]);
+    },
+  );
+
+  it("without `endOffset` the day is 24 hours", async () => {
+    await addOrder("25th hour", new Date("2099-11-02T07:30:00.000Z"));
+
+    const res = await getOrders("?date=2099-11-01&offset=420");
+    expect(res.status).toBe(200);
+    expect(namesOf(res)).toEqual([]);
+  });
+
+  // Before about 1850 the browser uses the old local time (Manila 956, Metlakatla -914).
+  it.each(["956", "-914", "1440", "-1440"])(
+    "accepts the old-time offset %s",
+    async (offset) => {
+      const res = await getOrders(
+        `?date=1800-06-01&offset=${offset}&endOffset=${offset}`,
+      );
+      expect(res.status).toBe(200);
+    },
+  );
+
+  it("with `offset` finds an order of the years 0-99", async () => {
+    const created = new Date(Date.UTC(2000, 5, 15, 3, 0));
+    created.setUTCFullYear(50);
+    await addOrder("Year 50", created);
+
+    const res = await getOrders("?date=0050-06-15&offset=-540");
+    expect(res.status).toBe(200);
+    expect(namesOf(res)).toEqual(["Year 50"]);
+  });
+
+  it("with `offset` still answers for the first day the database can store", async () => {
+    const res = await getOrders("?date=0001-01-01&offset=-840");
+    expect(res.status).toBe(200);
+  });
+
+  it("ignores `offset` without `date`", async () => {
+    await addOrder("Any day", new Date(2099, 4, 2, 9, 0));
+
+    const res = await getOrders("?offset=-540");
+    expect(res.status).toBe(200);
+    expect(namesOf(res)).toContain("Any day");
+  });
+
   it("gives pages of at most `limit` orders", async () => {
     for (const [i, name] of ["C", "B", "A"].entries()) {
       await addOrder(name, new Date(2099, 4, 2, 9, i));
@@ -233,6 +323,18 @@ describe("GET /api/admin/orders", () => {
     ["page 0", "?page=0"],
     ["a page that is not a number", "?page=two"],
     ["a limit over 100", "?limit=101"],
+    ["an offset that is not whole", "?date=2099-05-02&offset=1.5"],
+    ["an offset that is not a number", "?date=2099-05-02&offset=abc"],
+    ["an offset written with e", "?date=2099-05-02&offset=1e2"],
+    ["an offset over 1440", "?date=2099-05-02&offset=1441"],
+    ["an offset under -1440", "?date=2099-05-02&offset=-1441"],
+    ["two offsets", "?date=2099-05-02&offset=60&offset=120"],
+    [
+      "an end offset that is not whole",
+      "?date=2099-05-02&offset=0&endOffset=1.5",
+    ],
+    ["an end offset over 1440", "?date=2099-05-02&offset=0&endOffset=1441"],
+    ["two end offsets", "?date=2099-05-02&offset=0&endOffset=1&endOffset=2"],
   ])("gives 400 for %s", async (_name, query) => {
     const res = await getOrders(query);
     expect(res.status).toBe(400);
