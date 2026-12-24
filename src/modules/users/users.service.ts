@@ -2,7 +2,7 @@ import { AppError } from "../../common/app-error.js";
 import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { Role } from "../../generated/prisma/enums.js";
-import { hashPassword } from "./password.js";
+import { hashPassword, verifyPassword } from "./password.js";
 import type { CreateUserInput } from "./users.schema.js";
 
 export const USERNAME_TAKEN_MESSAGE = "This username is already taken";
@@ -90,4 +90,61 @@ export const resetPassword = async (username: string, newPassword: string) => {
     prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
   ]);
   return { username: user.username };
+};
+
+const PROFILE_FIELDS = {
+  id: true,
+  username: true,
+  phone: true,
+  role: true,
+} as const;
+
+// The account was deleted after the access token was made: the session is over.
+const sessionEnded = () => new AppError(401, "Please log in");
+
+export const getProfile = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: PROFILE_FIELDS,
+  });
+  if (!user) {
+    throw sessionEnded();
+  }
+  return user;
+};
+
+export const updatePhone = async (userId: string, phone: string) => {
+  try {
+    return await prisma.user.update({
+      where: { id: userId },
+      data: { phone },
+      select: PROFILE_FIELDS,
+    });
+  } catch (error) {
+    // P2025: no user with this id any more.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      throw sessionEnded();
+    }
+    throw error;
+  }
+};
+
+// Deletes the user and, through the relation, all of their refresh tokens.
+// 400 (not 401) for a wrong password: the frontend reads 401 as "session ended".
+export const deleteAccount = async (userId: string, password: string) => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw sessionEnded();
+  }
+  if (!(await verifyPassword(user.passwordHash, password))) {
+    throw new AppError(400, "Password is wrong");
+  }
+  // There is only one admin, so the café is never left without one.
+  if (user.role === Role.Admin) {
+    throw new AppError(409, "The admin account cannot be deleted");
+  }
+  await prisma.user.deleteMany({ where: { id: userId } });
 };

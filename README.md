@@ -42,6 +42,9 @@ Every error has the same shape: `{ "error": { "message": "..." } }`.
 | `POST /api/auth/login`         | see below                                              | 200, 400, 401, 403, 415, 429                                 |
 | `POST /api/auth/refresh-token` | uses the refresh cookie                                | 200, 401, 403                                                |
 | `POST /api/auth/logout`        | uses the refresh cookie                                | 204, 403                                                     |
+| `GET /api/users/me`            | see below                                              | 200, 401                                                     |
+| `PATCH /api/users/me`          | see below                                              | 200, 400, 401, 403, 415                                      |
+| `DELETE /api/users/me`         | see below                                              | 204, 400, 401, 403, 409 for the admin, 415                   |
 | `GET /api/admin/bookings`      | see below                                              | 200, 400, 401, 403                                           |
 | `GET /api/admin/orders`        | see below                                              | 200, 400, 401, 403                                           |
 
@@ -111,6 +114,22 @@ curl -X POST localhost:3000/api/auth/login -c cookies.txt \
 - `POST /api/auth/logout` ends the session and clears both cookies.
 - The cookies are `Secure` when `NODE_ENV` is `production`, and `SameSite=Lax`.
 
+### Profile (`/api/users/me`)
+
+Every `/api/users` endpoint needs the login cookie (401 without it).
+
+```bash
+curl localhost:3000/api/users/me -b cookies.txt
+curl -X PATCH localhost:3000/api/users/me -b cookies.txt \
+  -H "Content-Type: application/json" -d '{"phone":"555-0102"}'
+curl -X DELETE localhost:3000/api/users/me -b cookies.txt -c cookies.txt \
+  -H "Content-Type: application/json" -d '{"password":"<password>"}'
+```
+
+- `GET` answers `{ "user": { "id", "username", "phone", "role" } }`.
+- `PATCH` changes only `phone` (up to 30 characters, one line) and answers the updated user. Any other field gives 400.
+- `DELETE` needs the current `password`. A wrong one gives 400 "Password is wrong" (not 401, which means "log in again"). It deletes the account and its sessions, clears both cookies and answers 204. The admin's account cannot be deleted (409).
+
 ### Admin (`/api/admin`)
 
 Every `/api/admin` endpoint needs the admin's login cookie: no login gives 401, and a `Customer` gives 403 "You are not allowed to do this". This is checked first, so an unknown `/api/admin` path also gives 401 or 403, and gives 404 only to the admin.
@@ -140,5 +159,5 @@ The website sends its API calls through a Cloudflare Pages Function, so they all
 
 - **413:** the request body is too large (over 100 KB).
 - **403:** a `POST`, `PUT`, `PATCH` or `DELETE` from another website (its `Origin` is not `CORS_ORIGIN`). Requests without `Origin`, like `curl`, are allowed.
-- **415:** a `POST` body that is not JSON.
+- **415:** a `POST`, `PUT`, `PATCH` or `DELETE` body that is not JSON.
 - **429:** the rate limit is reached. `POST /api/orders` and `POST /api/bookings` allow 20 requests in 15 minutes per IP address, together. The counts are kept in the server's memory, so the limit only works with one server.

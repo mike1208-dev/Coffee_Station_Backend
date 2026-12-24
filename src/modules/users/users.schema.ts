@@ -51,3 +51,18 @@ export const createUserSchema = z
   .strict();
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+// PATCH /api/users/me: only the phone can be changed here.
+export const updateProfileSchema = z
+  .object({ phone: oneLineText("Phone number", PHONE_MAX_LENGTH) })
+  .strict();
+
+// DELETE /api/users/me: the current password, checked before deleting.
+export const deleteAccountSchema = z
+  .object({
+    password: z
+      .string({ error: "Password is required" })
+      .min(1, "Password is required")
+      .max(PASSWORD_MAX_LENGTH, "Password is wrong"),
+  })
+  .strict();
