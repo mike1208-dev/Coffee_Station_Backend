@@ -157,11 +157,12 @@ curl "localhost:3000/api/admin/bookings?date=<YYYY-MM-DD>" -b cookies.txt
 - `limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) work as in `GET /api/products`.
 
 ```bash
-curl "localhost:3000/api/admin/orders?date=<YYYY-MM-DD>" -b cookies.txt
+curl "localhost:3000/api/admin/orders?date=<YYYY-MM-DD>&offset=<minutes>" -b cookies.txt
 ```
 
 - `GET /api/admin/orders` answers an array of orders, newest first. Each has its `orderNumber`, `status`, `totalPrice`, `customerName`, `phone`, `note`, `createdAt` and `items` (`productName`, `unitPrice`, `quantity`).
 - `date` is optional: only the orders made on that day (the server's timezone). Without it, all orders.
+- `offset` is optional, with `date`: the admin's timezone in minutes, like the browser's `getTimezoneOffset()` (Tokyo `-540`, Los Angeles `480` in winter), a whole number from `-840` to `720`. The day then runs from the admin's midnight for 24 hours. Without `date` it changes nothing.
 - `limit` and `page` work as above.
 
 ### Rate limits and the website proxy
