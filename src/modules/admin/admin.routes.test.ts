@@ -19,6 +19,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await prisma.booking.deleteMany({ where: { id: { in: createdIds } } });
+  await prisma.order.deleteMany({ where: { id: { in: createdIds } } });
   createdIds.length = 0;
 });
 
@@ -127,4 +128,123 @@ describe("GET /api/admin/bookings", () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
+});
+
+// An order with one item, made at a set local time.
+const addOrder = async (customerName: string, createdAt: Date) => {
+  const product = await prisma.product.findFirstOrThrow();
+  const order = await prisma.order.create({
+    data: {
+      orderNumber: `TEST-${createdIds.length}-${Date.now()}`,
+      customerName,
+      phone: "555-0101",
+      totalPrice: "7.50",
+      createdAt,
+      items: {
+        create: {
+          productId: product.id,
+          productName: product.name,
+          unitPrice: "3.75",
+          quantity: 2,
+        },
+      },
+    },
+  });
+  createdIds.push(order.id);
+  return order;
+};
+
+const getOrders = (query: string, cookie = adminCookie) =>
+  request(app).get(`/api/admin/orders${query}`).set("Cookie", cookie);
+
+const namesOf = (res: request.Response) =>
+  res.body.map((o: { customerName: string }) => o.customerName);
+
+describe("GET /api/admin/orders", () => {
+  it("gives 401 without login", async () => {
+    const res = await request(app).get("/api/admin/orders");
+    expect(res.status).toBe(401);
+  });
+
+  it("gives 403 for a Customer", async () => {
+    const res = await getOrders("", customerCookie);
+    expect(res.status).toBe(403);
+  });
+
+  it("gives all orders newest first, with their items", async () => {
+    await addOrder("Old", new Date(2098, 0, 1, 9, 0));
+    await addOrder("Newest", new Date(2099, 4, 2, 9, 0));
+    await addOrder("Middle", new Date(2099, 4, 1, 9, 0));
+
+    const res = await getOrders("");
+    expect(res.status).toBe(200);
+    expect(namesOf(res).slice(0, 3)).toEqual(["Newest", "Middle", "Old"]);
+
+    const [newest] = res.body;
+    expect(newest).toMatchObject({
+      orderNumber: expect.any(String),
+      status: "Pending",
+      totalPrice: 7.5,
+      customerName: "Newest",
+      phone: "555-0101",
+      createdAt: new Date(2099, 4, 2, 9, 0).toISOString(),
+    });
+    expect(newest.items).toEqual([
+      expect.objectContaining({ unitPrice: 3.75, quantity: 2 }),
+    ]);
+  });
+
+  it("gives only the orders of one day with `date`", async () => {
+    await addOrder("Day before", new Date(2099, 4, 1, 23, 59, 59));
+    await addOrder("Start of day", new Date(2099, 4, 2, 0, 0, 0));
+    await addOrder("End of day", new Date(2099, 4, 2, 23, 59, 59));
+    await addOrder("Day after", new Date(2099, 4, 3, 0, 0, 0));
+
+    const res = await getOrders("?date=2099-05-02");
+    expect(res.status).toBe(200);
+    expect(namesOf(res)).toEqual(["End of day", "Start of day"]);
+  });
+
+  it("finds an order of the years 0-99 (not read as 19xx)", async () => {
+    const created = new Date(2000, 5, 15, 10, 0);
+    created.setFullYear(50);
+    await addOrder("Year 50", created);
+
+    const res = await getOrders("?date=0050-06-15");
+    expect(res.status).toBe(200);
+    expect(namesOf(res)).toEqual(["Year 50"]);
+  });
+
+  it("gives pages of at most `limit` orders", async () => {
+    for (const [i, name] of ["C", "B", "A"].entries()) {
+      await addOrder(name, new Date(2099, 4, 2, 9, i));
+    }
+
+    const page = async (query: string) =>
+      namesOf(await getOrders(`?date=2099-05-02&${query}`));
+    expect(await page("limit=2&page=1")).toEqual(["A", "B"]);
+    expect(await page("limit=2&page=2")).toEqual(["C"]);
+    expect(await page("limit=2&page=3")).toEqual([]);
+  });
+
+  it.each([
+    ["a bad date", "?date=2099-02-30"],
+    ["year 0000", "?date=0000-01-01"],
+    ["page 0", "?page=0"],
+    ["a page that is not a number", "?page=two"],
+    ["a limit over 100", "?limit=101"],
+  ])("gives 400 for %s", async (_name, query) => {
+    const res = await getOrders(query);
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBeTruthy();
+  });
+
+  it.each(["0001-01-01", "9999-12-31"])(
+    "accepts the edge date %s",
+    async (date) => {
+      const res = await getOrders(`?date=${date}`);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual([]);
+    },
+  );
 });

@@ -43,6 +43,7 @@ Every error has the same shape: `{ "error": { "message": "..." } }`.
 | `POST /api/auth/refresh-token` | uses the refresh cookie                                | 200, 401, 403                                                |
 | `POST /api/auth/logout`        | uses the refresh cookie                                | 204, 403                                                     |
 | `GET /api/admin/bookings`      | see below                                              | 200, 400, 401, 403                                           |
+| `GET /api/admin/orders`        | see below                                              | 200, 400, 401, 403                                           |
 
 Any other path returns 404. An unexpected error returns 500.
 
@@ -122,6 +123,14 @@ curl "localhost:3000/api/admin/bookings?date=<YYYY-MM-DD>" -b cookies.txt
 - `date` is optional: `YYYY-MM-DD`, any day. Without it, today (the server's timezone).
 - Sorted by time (`Morning`, `Afternoon`, `Evening`), then by when the booking was made.
 - `limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) work as in `GET /api/products`.
+
+```bash
+curl "localhost:3000/api/admin/orders?date=<YYYY-MM-DD>" -b cookies.txt
+```
+
+- `GET /api/admin/orders` answers an array of orders, newest first. Each has its `orderNumber`, `status`, `totalPrice`, `customerName`, `phone`, `note`, `createdAt` and `items` (`productName`, `unitPrice`, `quantity`).
+- `date` is optional: only the orders made on that day (the server's timezone). Without it, all orders.
+- `limit` and `page` work as above.
 
 ### Rate limits and the website proxy
 
