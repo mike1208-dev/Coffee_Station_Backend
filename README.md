@@ -157,12 +157,13 @@ curl "localhost:3000/api/admin/bookings?date=<YYYY-MM-DD>" -b cookies.txt
 - `limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) work as in `GET /api/products`.
 
 ```bash
-curl "localhost:3000/api/admin/orders?date=<YYYY-MM-DD>&offset=<minutes>" -b cookies.txt
+curl "localhost:3000/api/admin/orders?date=<YYYY-MM-DD>&offset=<minutes>&endOffset=<minutes>" -b cookies.txt
 ```
 
 - `GET /api/admin/orders` answers an array of orders, newest first. Each has its `orderNumber`, `status`, `totalPrice`, `customerName`, `phone`, `note`, `createdAt` and `items` (`productName`, `unitPrice`, `quantity`).
 - `date` is optional: only the orders made on that day (the server's timezone). Without it, all orders.
-- `offset` is optional, with `date`: the admin's timezone in minutes, like the browser's `getTimezoneOffset()` (Tokyo `-540`, Los Angeles `480` in winter), a whole number from `-840` to `720`. The day then runs from the admin's midnight for 24 hours. Without `date` it changes nothing.
+- `offset` is optional, with `date`: the admin's timezone at the day's midnight in minutes, like the browser's `getTimezoneOffset()` (Tokyo `-540`, Los Angeles `480` in winter), a whole number from `-1440` to `1440`. The day then starts at the admin's midnight. Without `date` it changes nothing.
+- `endOffset` is optional, with `offset`: the timezone at the next midnight, the same way. On a summer-time change day it differs from `offset`, and the day is 23 or 25 hours. Without it the day is 24 hours.
 - `limit` and `page` work as above.
 
 ### Rate limits and the website proxy
