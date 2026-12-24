@@ -43,9 +43,14 @@ model Order {
   totalPrice   Decimal     @db.Decimal(10, 2)
   createdAt    DateTime    @default(now())
   items        OrderItem[]
+  // Who placed it. Null for old orders, and after the account is deleted:
+  // the café keeps its orders.
+  userId       String?
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   // The admin's order list is sorted newest first.
   @@index([createdAt])
+  @@index([userId])
 }
 
 model OrderItem {
@@ -77,8 +82,12 @@ model Booking {
   guestCount Int
   note       String?
   createdAt  DateTime    @default(now())
+  // Who booked it. Null for old bookings, and after the account is deleted.
+  userId     String?
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([date, time])
+  @@index([userId])
 }
 
 // Customers register themselves; the one Admin is made by the create-user script.
@@ -95,6 +104,8 @@ model User {
   role          Role
   createdAt     DateTime       @default(now())
   refreshTokens RefreshToken[]
+  orders        Order[]
+  bookings      Booking[]
 }
 
 // Only the SHA-256 hash of a refresh token is saved, never the token.

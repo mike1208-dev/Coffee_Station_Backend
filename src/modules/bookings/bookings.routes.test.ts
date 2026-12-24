@@ -1,9 +1,46 @@
+import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { app } from "../../app.js";
 import { prisma } from "../../config/prisma.js";
+import { Role } from "../../generated/prisma/enums.js";
+import { createAccessToken } from "../auth/tokens.js";
+import * as customerDetails from "../users/customer-details.js";
 
 const createdBookingIds: string[] = [];
+// The logged-in customer every booking is made by.
+let customer: { id: string; username: string; phone: string };
+let cookie: string;
+
+// A customer with an access token, made directly (no login needed).
+const makeCustomer = async (prefix: string, phone: string) => {
+  const user = await prisma.user.create({
+    data: {
+      username: `${prefix}-${randomUUID().slice(0, 8)}`,
+      phone,
+      passwordHash: "not used: the tests make the access token directly",
+      role: Role.Customer,
+    },
+  });
+  const token = await createAccessToken({ id: user.id, role: Role.Customer });
+  return { user, cookie: `access_token=${token}` };
+};
+
+beforeAll(async () => {
+  ({ user: customer, cookie } = await makeCustomer("booking", "555-1234"));
+});
+
+afterAll(async () => {
+  await prisma.user.deleteMany({ where: { id: customer.id } });
+});
 // Zod's own wording, which users should never see.
 const ZOD_WORDING = /expected|Invalid input|Too (big|small)|>=|<=/;
 
@@ -12,6 +49,7 @@ afterEach(async () => {
     where: { id: { in: createdBookingIds } },
   });
   createdBookingIds.length = 0;
+  vi.restoreAllMocks();
 });
 
 function futureDate(daysFromNow: number) {
@@ -22,8 +60,6 @@ function futureDate(daysFromNow: number) {
 
 function validBody(overrides: Record<string, unknown> = {}) {
   return {
-    name: "Jane Doe",
-    phone: "555-1234",
     date: futureDate(10),
     time: "Morning",
     guestCount: 2,
@@ -31,9 +67,10 @@ function validBody(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function postBooking(body: unknown) {
+async function postBooking(body: unknown, withCookie = cookie) {
   const res = await request(app)
     .post("/api/bookings")
+    .set("Cookie", withCookie)
     .send(body as object);
   if (res.status === 201) createdBookingIds.push(res.body.id);
   return res;
@@ -44,7 +81,6 @@ describe("POST /api/bookings", () => {
     const res = await postBooking(validBody());
 
     expect(res.status).toBe(201);
-    expect(res.body.name).toBe("Jane Doe");
     expect(res.body.guestCount).toBe(2);
   });
 
@@ -73,13 +109,8 @@ describe("POST /api/bookings", () => {
     ["guestCount is negative", { guestCount: -1 }],
     ["guestCount is not a whole number", { guestCount: 1.5 }],
     ["time is not a slot", { time: "Night" }],
-    ["name is only spaces", { name: "   " }],
-    ["name is too long", { name: "x".repeat(101) }],
-    ["phone is only spaces", { phone: "   " }],
-    ["phone is too long", { phone: "1".repeat(31) }],
     ["note is too long", { note: "x".repeat(501) }],
-    ["name has a control character", { name: "Jane\u0000Doe" }],
-    ["phone has a control character", { phone: "555\u0000-0100" }],
+    ["a userId is sent", { userId: "someone-else" }],
     ["note has a control character", { note: "Window\u0000seat" }],
   ])("returns 400 when %s", async (_label, overrides) => {
     const res = await postBooking(validBody(overrides));
@@ -88,21 +119,17 @@ describe("POST /api/bookings", () => {
   });
 
   it("explains a control character in the shared error shape", async () => {
-    const res = await postBooking(validBody({ name: "Jane\u0000Doe" }));
+    const res = await postBooking(validBody({ note: "Window\u0000seat" }));
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
-      error: { message: "Name must not contain control characters" },
+      error: { message: "Note must not contain control characters" },
     });
   });
 
   it.each([
-    ["the name is empty", { name: "" }, "Name is required"],
-    [
-      "the phone is too long",
-      { phone: "1".repeat(31) },
-      "Phone number must be 30 characters or less",
-    ],
+    ["a name is still sent", { name: "Jane Doe" }, "Unknown field: name"],
+    ["a phone is still sent", { phone: "555-0000" }, "Unknown field: phone"],
     [
       "the date is not YYYY-MM-DD",
       { date: "March 10 2099" },
@@ -138,8 +165,7 @@ describe("POST /api/bookings", () => {
 
   it("never shows Zod wording in a message", async () => {
     const changes = [
-      { name: undefined },
-      { name: 5 },
+      { date: undefined },
       { date: "2099-02-30" },
       { time: undefined },
       { guestCount: 0 },
@@ -177,6 +203,9 @@ describe("POST /api/bookings", () => {
     expect(res.body).toMatchObject({
       ...body,
       date: `${body.date}T00:00:00.000Z`,
+      name: customer.username,
+      phone: customer.phone,
+      userId: customer.id,
     });
   });
 
@@ -237,5 +266,81 @@ describe("POST /api/bookings", () => {
 
     expect(results.filter((res) => res.status === 201)).toHaveLength(1);
     expect(results.filter((res) => res.status === 409)).toHaveLength(9);
+  });
+});
+
+describe("POST /api/bookings and the logged-in user", () => {
+  it("gives 401 without login and saves nothing", async () => {
+    const before = await prisma.booking.count();
+
+    const res = await request(app).post("/api/bookings").send(validBody());
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: { message: "Please log in" } });
+    expect(await prisma.booking.count()).toBe(before);
+  });
+
+  it("saves the user's id, username (as the name) and phone", async () => {
+    const res = await postBooking(validBody());
+
+    expect(res.status).toBe(201);
+    const saved = await prisma.booking.findUniqueOrThrow({
+      where: { id: res.body.id },
+    });
+    expect(saved).toMatchObject({
+      name: customer.username,
+      phone: customer.phone,
+      userId: customer.id,
+    });
+  });
+
+  it("gives 401 when the account was deleted after login", async () => {
+    const gone = await makeCustomer("gone", "555-0000");
+    await prisma.user.delete({ where: { id: gone.user.id } });
+
+    const res = await postBooking(validBody(), gone.cookie);
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: { message: "Please log in" } });
+  });
+
+  it("gives 401 when the account is deleted while the booking is saved", async () => {
+    const gone = await makeCustomer("gone", "555-0000");
+    // The user is read first, then deleted before the booking is saved.
+    // The delete runs outside the booking's transaction, like a real one would.
+    vi.spyOn(customerDetails, "getCustomerDetails").mockImplementationOnce(
+      async () => {
+        await prisma.user.delete({ where: { id: gone.user.id } });
+        return {
+          userId: gone.user.id,
+          name: gone.user.username,
+          phone: gone.user.phone,
+        };
+      },
+    );
+
+    const res = await postBooking(validBody(), gone.cookie);
+
+    expect(res.status).toBe(401);
+    expect(
+      await prisma.booking.count({ where: { name: gone.user.username } }),
+    ).toBe(0);
+  });
+
+  it("keeps the booking when the account is deleted, without a user", async () => {
+    const owner = await makeCustomer("owner", "555-0001");
+    const res = await postBooking(validBody(), owner.cookie);
+    expect(res.status).toBe(201);
+
+    await prisma.user.delete({ where: { id: owner.user.id } });
+
+    const saved = await prisma.booking.findUniqueOrThrow({
+      where: { id: res.body.id },
+    });
+    expect(saved).toMatchObject({
+      userId: null,
+      name: owner.user.username,
+      phone: "555-0001",
+    });
   });
 });

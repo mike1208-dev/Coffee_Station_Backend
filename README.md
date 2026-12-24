@@ -36,8 +36,8 @@ Every error has the same shape: `{ "error": { "message": "..." } }`.
 | `GET /health`                  | `curl localhost:3000/health` → `{ "status": "ok" }`    | 200                                                          |
 | `GET /health/db`               | `curl localhost:3000/health/db` → `{ "status": "ok" }` | 200, 503 when the database cannot be reached                 |
 | `GET /api/products`            | `curl "localhost:3000/api/products?category=Coffee"`   | 200, 400 for an unknown category                             |
-| `POST /api/orders`             | see below                                              | 201, 400, 403, 413, 415, 429                                 |
-| `POST /api/bookings`           | see below                                              | 201, 400, 403, 409 when the time slot is full, 413, 415, 429 |
+| `POST /api/orders`             | see below                                              | 201, 400, 401, 403, 413, 415, 429                            |
+| `POST /api/bookings`           | see below                                              | 201, 400, 401, 403, 409 when the slot is full, 413, 415, 429 |
 | `POST /api/auth/register`      | see below                                              | 201, 400, 403, 409 when the username is taken, 415, 429      |
 | `POST /api/auth/login`         | see below                                              | 200, 400, 401, 403, 415, 429                                 |
 | `POST /api/auth/refresh-token` | uses the refresh cookie                                | 200, 401, 403                                                |
@@ -56,15 +56,18 @@ Any other path returns 404. An unexpected error returns 500.
 
 `limit` (1 to 100, default 100) and `page` (1 to 10000, default 1) are optional. The answer is an array of at most `limit` products; after the last page it is empty.
 
+### Orders and bookings need a login
+
+Placing an order and booking a table need the login cookie (401 without it; see "Register and login" below). The server copies the user's username (as the name) and current phone into the order or booking, and saves the user's id with it. The body must not send a name, phone or user id (400). Deleting the account keeps its orders and bookings, without the user id.
+
 ### `POST /api/orders`
 
 ```bash
-curl -X POST localhost:3000/api/orders \
+curl -X POST localhost:3000/api/orders -b cookies.txt \
   -H "Content-Type: application/json" \
-  -d '{"customerName":"Anna","phone":"555-0101","items":[{"productId":"<product id>","quantity":2}]}'
+  -d '{"items":[{"productId":"<product id>","quantity":2}]}'
 ```
 
-- `customerName` (up to 100 characters) and `phone` (up to 30 characters): one line of text.
 - `items`: at least one item, each product only once, `quantity` 1 to 20.
 - The server reads the prices from the database and returns the order with its `orderNumber` and `totalPrice`.
 - 400 for invalid fields or an unknown product.
@@ -72,12 +75,11 @@ curl -X POST localhost:3000/api/orders \
 ### `POST /api/bookings`
 
 ```bash
-curl -X POST localhost:3000/api/bookings \
+curl -X POST localhost:3000/api/bookings -b cookies.txt \
   -H "Content-Type: application/json" \
-  -d '{"name":"Anna","phone":"555-0101","date":"<YYYY-MM-DD>","time":"Evening","guestCount":4}'
+  -d '{"date":"<YYYY-MM-DD>","time":"Evening","guestCount":4}'
 ```
 
-- `name` (up to 100 characters) and `phone` (up to 30 characters): one line of text.
 - `date`: `YYYY-MM-DD`, today or later.
 - `time`: `Morning` (09:00), `Afternoon` (13:00) or `Evening` (18:00).
 - `guestCount`: 1 to 10.

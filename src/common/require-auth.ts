@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { ACCESS_COOKIE, readCookie } from "../modules/auth/auth.cookies.js";
 import { type AuthUser, verifyAccessToken } from "../modules/auth/tokens.js";
 import { AppError } from "./app-error.js";
@@ -25,4 +25,13 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   }
   req.user = user;
   next();
+};
+
+// The logged-in user's id, for handlers behind requireAuth. Without req.user
+// (requireAuth missing) it gives 401 instead of going on without a user.
+export const loggedInUserId = (req: Request): string => {
+  if (!req.user) {
+    throw new AppError(401, "Please log in");
+  }
+  return req.user.id;
 };

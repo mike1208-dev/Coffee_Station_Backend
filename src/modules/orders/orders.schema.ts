@@ -1,18 +1,13 @@
 import { z } from "zod";
-import {
-  NAME_MAX_LENGTH,
-  oneLineText,
-  PHONE_MAX_LENGTH,
-} from "../../common/text.js";
 
 const MAX_ORDER_QUANTITY = 20;
 const QUANTITY_MESSAGE = `Quantity must be a whole number from 1 to ${MAX_ORDER_QUANTITY}`;
 const ITEMS_MESSAGE = "Add at least one item to the order";
 
+// No name or phone: the server copies them from the logged-in user, and the
+// strict schema rejects them if they are sent.
 export const createOrderSchema = z
   .object({
-    customerName: oneLineText("Name", NAME_MAX_LENGTH),
-    phone: oneLineText("Phone number", PHONE_MAX_LENGTH),
     items: z
       .array(
         z
